@@ -1,0 +1,26 @@
+export interface Company {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  last_login_at: string | null;
+  company: Company;
+}
+
+export interface AuthResponse {
+  user: User;
+  csrf_token: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+  remember_me: boolean;
+}
