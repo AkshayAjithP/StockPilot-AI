@@ -24,6 +24,7 @@ node_modules/
 frontend/dist/
 frontend/coverage/
 .vite/
+*.tsbuildinfo
 
 # Local databases
 *.db

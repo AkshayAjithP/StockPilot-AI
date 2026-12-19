@@ -11,8 +11,10 @@ export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const activeItem =
-    NAV_ITEMS.find((item) => item.path === location.pathname) ?? NAV_ITEMS[0];
+  const currentTitle =
+    location.pathname === "/dashboard/account-settings"
+      ? "Account Settings"
+      : (NAV_ITEMS.find((item) => item.path === location.pathname)?.label ?? NAV_ITEMS[0].label);
 
   function handleToggleSidebar() {
     if (window.matchMedia("(max-width: 768px)").matches) {
@@ -33,7 +35,7 @@ export function DashboardLayout() {
 
       <div className="sp-shell-main">
         <TopNav
-          currentTitle={activeItem.label}
+          currentTitle={currentTitle}
           onToggleSidebar={handleToggleSidebar}
         />
         <main className="sp-content">

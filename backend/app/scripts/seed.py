@@ -59,12 +59,16 @@ def main() -> int:
             admin_full_name=settings.seed_admin_full_name,
             admin_password=settings.seed_admin_password,
         )
-        logger.info(
-            "Seed completed (company_created=%s, admin_created=%s, email=%s).",
-            company_created,
-            user_created,
-            settings.seed_admin_email.strip().lower(),
-        )
+        if user_created:
+            logger.info(
+                "Seed completed (company_created=%s, admin_created=True).",
+                company_created,
+            )
+        else:
+            logger.info(
+                "Seed completed (company_created=%s, admin_created=False; existing admin preserved).",
+                company_created,
+            )
         return 0
     except SQLAlchemyError as exc:
         db.rollback()

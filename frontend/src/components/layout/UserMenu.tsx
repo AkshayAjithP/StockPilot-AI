@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, LogOut, UserCog } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 function getInitials(name: string): string {
@@ -11,6 +12,7 @@ function getInitials(name: string): string {
 
 export function UserMenu() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,19 @@ export function UserMenu() {
             <div className="sp-user-dropdown-email">{user.email}</div>
             <div className="sp-user-dropdown-company">{user.company.name}</div>
           </div>
+          <button
+            type="button"
+            className="sp-dropdown-item sp-dropdown-item-neutral"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              navigate("/dashboard/account-settings");
+            }}
+          >
+            <UserCog size={16} aria-hidden="true" />
+            <span>Account Settings</span>
+          </button>
+          <div className="sp-dropdown-divider" role="separator" />
           <button
             type="button"
             className="sp-dropdown-item"

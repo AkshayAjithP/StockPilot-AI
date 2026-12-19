@@ -9,6 +9,8 @@ interface AuthContextValue {
   isInitializing: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   logout: () => Promise<void>;
+  setAuthenticatedUser: (user: User, csrfToken?: string) => void;
+  clearSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -60,6 +62,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setAuthenticatedUser = useCallback((nextUser: User, csrfToken?: string) => {
+    if (csrfToken) {
+      setCsrfToken(csrfToken);
+    }
+    setUser(nextUser);
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setCsrfToken(null);
+    setUser(null);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -67,8 +81,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       login,
       logout,
+      setAuthenticatedUser,
+      clearSession,
     }),
-    [user, isInitializing, login, logout]
+    [user, isInitializing, login, logout, setAuthenticatedUser, clearSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

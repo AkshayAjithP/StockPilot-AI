@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
-from app.api.routes import auth, health
+from app.api.routes import auth, categories, health, products, users, warehouses
 from app.core.config import get_settings
 
 
@@ -43,6 +43,10 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router, prefix=settings.api_v1_prefix)
     app.include_router(auth.router, prefix=settings.api_v1_prefix)
+    app.include_router(users.router, prefix=settings.api_v1_prefix)
+    app.include_router(warehouses.router, prefix=settings.api_v1_prefix)
+    app.include_router(categories.router, prefix=settings.api_v1_prefix)
+    app.include_router(products.router, prefix=settings.api_v1_prefix)
 
     return app
 

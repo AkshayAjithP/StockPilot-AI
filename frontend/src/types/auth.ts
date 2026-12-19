@@ -24,3 +24,13 @@ export interface LoginPayload {
   password: string;
   remember_me: boolean;
 }
+
+export interface UpdateUsernamePayload {
+  email: string;
+}
+
+export interface ChangePasswordPayload {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+}

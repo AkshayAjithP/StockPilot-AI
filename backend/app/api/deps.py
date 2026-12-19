@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.security import verify_csrf_token
 from app.db.session import get_db
+from app.models import SUPERADMIN_ROLES
 from app.services.auth_service import AuthenticatedSession, get_active_session
 
 
@@ -31,5 +32,27 @@ def verify_csrf_for_session(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid or missing CSRF token.",
+        )
+    return auth_session
+
+
+def require_superadmin(
+    auth_session: AuthenticatedSession = Depends(get_current_session),
+) -> AuthenticatedSession:
+    if auth_session.user.role not in SUPERADMIN_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super Admin access is required.",
+        )
+    return auth_session
+
+
+def require_superadmin_with_csrf(
+    auth_session: AuthenticatedSession = Depends(verify_csrf_for_session),
+) -> AuthenticatedSession:
+    if auth_session.user.role not in SUPERADMIN_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super Admin access is required.",
         )
     return auth_session

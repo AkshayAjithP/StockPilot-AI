@@ -1,0 +1,139 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_superadmin, require_superadmin_with_csrf
+from app.db.session import get_db
+from app.schemas.products import (
+    CreateProductRequest,
+    GenerateSkuRequest,
+    GenerateSkuResponse,
+    ProductOut,
+    UpdateProductRequest,
+    UpdateProductStatusRequest,
+)
+from app.services.auth_service import AuthenticatedSession, ConflictError
+from app.services.product_service import (
+    InvalidCategoryError,
+    ProductNotFoundError,
+    create_company_product,
+    generate_unique_sku,
+    list_company_products,
+    set_product_active_status,
+    update_company_product,
+)
+
+router = APIRouter(prefix="/products", tags=["Product Management"])
+
+
+@router.get("", response_model=list[ProductOut])
+def list_products(
+    search: str | None = Query(default=None, max_length=200),
+    category_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    auth_session: AuthenticatedSession = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+) -> list[ProductOut]:
+    products = list_company_products(
+        db,
+        auth_session.user.company_id,
+        search=search,
+        category_id=category_id,
+        is_active=is_active,
+    )
+    return [ProductOut.model_validate(p) for p in products]
+
+
+@router.post("", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
+def create_product(
+    payload: CreateProductRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ProductOut:
+    try:
+        product = create_company_product(
+            db,
+            company_id=auth_session.user.company_id,
+            name=payload.name,
+            sku=payload.sku,
+            category_id=payload.category_id,
+            description=payload.description,
+            unit_of_measure=payload.unit_of_measure,
+            barcode=payload.barcode,
+        )
+    except InvalidCategoryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return ProductOut.model_validate(product)
+
+
+@router.put("/{product_id}", response_model=ProductOut)
+def update_product(
+    product_id: uuid.UUID,
+    payload: UpdateProductRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ProductOut:
+    try:
+        product = update_company_product(
+            db,
+            company_id=auth_session.user.company_id,
+            product_id=product_id,
+            name=payload.name,
+            sku=payload.sku,
+            category_id=payload.category_id,
+            description=payload.description,
+            unit_of_measure=payload.unit_of_measure,
+            barcode=payload.barcode,
+        )
+    except ProductNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidCategoryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return ProductOut.model_validate(product)
+
+
+@router.post("/generate-sku", response_model=GenerateSkuResponse)
+def generate_sku(
+    payload: GenerateSkuRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> GenerateSkuResponse:
+    try:
+        sku = generate_unique_sku(
+            db,
+            company_id=auth_session.user.company_id,
+            category_id=payload.category_id,
+        )
+    except InvalidCategoryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return GenerateSkuResponse(sku=sku)
+
+
+@router.patch("/{product_id}/status", response_model=ProductOut)
+def update_product_status(
+    product_id: uuid.UUID,
+    payload: UpdateProductStatusRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ProductOut:
+    try:
+        product = set_product_active_status(
+            db,
+            company_id=auth_session.user.company_id,
+            product_id=product_id,
+            is_active=payload.is_active,
+        )
+    except ProductNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    return ProductOut.model_validate(product)

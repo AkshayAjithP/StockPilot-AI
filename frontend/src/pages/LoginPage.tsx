@@ -27,8 +27,9 @@ export function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const redirectTo =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/dashboard";
+  const locationState = location.state as { from?: { pathname?: string }; notice?: string } | null;
+  const redirectTo = locationState?.from?.pathname || "/dashboard";
+  const noticeMessage = locationState?.notice ?? null;
 
   if (isInitializing) {
     return (
@@ -145,6 +146,12 @@ export function LoginPage() {
           </p>
 
           <form className="sp-login-form" onSubmit={handleSubmit} noValidate>
+            {noticeMessage && !formError && (
+              <div className="sp-alert sp-alert-info" role="status">
+                <span>{noticeMessage}</span>
+              </div>
+            )}
+
             {formError && (
               <div className="sp-alert sp-alert-danger" role="alert">
                 <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />

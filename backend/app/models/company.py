@@ -24,3 +24,6 @@ class Company(Base):
     )
 
     users: Mapped[list["User"]] = relationship("User", back_populates="company")
+    warehouses: Mapped[list["Warehouse"]] = relationship("Warehouse", back_populates="company")
+    categories: Mapped[list["Category"]] = relationship("Category", back_populates="company")
+    products: Mapped[list["Product"]] = relationship("Product", back_populates="company")

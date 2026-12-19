@@ -1,7 +1,9 @@
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import Settings
@@ -13,7 +15,7 @@ from app.core.security import (
     password_needs_rehash,
     verify_password,
 )
-from app.models import Company, User, UserSession
+from app.models import Company, User, UserRole, UserSession
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -28,6 +30,14 @@ def _utc_now() -> datetime:
 
 class AuthenticationError(Exception):
     """Raised when credentials or session validation fail."""
+
+
+class InvalidPasswordError(Exception):
+    """Raised when the current password check fails during a password change."""
+
+
+class ConflictError(Exception):
+    """Raised when updating a unique field conflicts with an existing record."""
 
 
 @dataclass(frozen=True)
@@ -136,6 +146,60 @@ def revoke_session(db: Session, session: UserSession) -> None:
         db.commit()
 
 
+def revoke_all_user_sessions(db: Session, user_id: uuid.UUID, *, commit: bool = True) -> int:
+    """Revoke all active sessions belonging to the given user."""
+    result = db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=_utc_now())
+    )
+    if commit:
+        db.commit()
+    return int(result.rowcount or 0)
+
+
+def update_user_username(db: Session, *, user: User, new_email: str) -> User:
+    """Update the authenticated user's login email/username while enforcing uniqueness."""
+    normalized_email = new_email.strip().lower()
+    if user.email == normalized_email:
+        return user
+
+    existing = db.execute(
+        select(User.id).where(User.email == normalized_email, User.id != user.id)
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise ConflictError("That username (email address) is already in use.")
+
+    user.email = normalized_email
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("That username (email address) is already in use.") from exc
+
+    db.refresh(user)
+    return user
+
+
+def change_user_password(
+    db: Session,
+    *,
+    user: User,
+    current_password: str,
+    new_password: str,
+) -> int:
+    """Verify current password, store new Argon2id hash, and revoke all user sessions atomically."""
+    if not verify_password(current_password, user.password_hash):
+        raise InvalidPasswordError("Current password is incorrect.")
+
+    user.password_hash = hash_password(new_password)
+    db.add(user)
+    revoked_count = revoke_all_user_sessions(db, user.id, commit=False)
+    db.commit()
+    return revoked_count
+
+
 def seed_initial_company_and_admin(
     db: Session,
     *,
@@ -164,15 +228,24 @@ def seed_initial_company_and_admin(
         db.flush()
         company_created = True
 
-    user = db.execute(select(User).where(User.email == normalized_email)).scalar_one_or_none()
+    existing_by_email = db.execute(
+        select(User).where(User.email == normalized_email)
+    ).scalar_one_or_none()
+    existing_company_admin = db.execute(
+        select(User).where(
+            User.company_id == company.id,
+            User.role.in_((UserRole.SUPERADMIN.value, "admin")),
+        )
+    ).scalars().first()
+
     user_created = False
-    if user is None:
+    if existing_by_email is None and existing_company_admin is None:
         user = User(
             company_id=company.id,
             email=normalized_email,
             full_name=admin_full_name.strip(),
             password_hash=hash_password(admin_password),
-            role="admin",
+            role=UserRole.SUPERADMIN.value,
             is_active=True,
         )
         db.add(user)

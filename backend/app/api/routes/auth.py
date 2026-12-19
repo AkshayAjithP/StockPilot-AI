@@ -4,13 +4,24 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_session, verify_csrf_for_session
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
-from app.schemas.auth import AuthResponse, LoginRequest, MessageResponse, UserOut
+from app.schemas.auth import (
+    AuthResponse,
+    ChangePasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    UpdateUsernameRequest,
+    UserOut,
+)
 from app.services.auth_service import (
     AuthenticatedSession,
     AuthenticationError,
+    ConflictError,
+    InvalidPasswordError,
     authenticate_user,
+    change_user_password,
     create_session,
     revoke_session,
+    update_user_username,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -123,3 +134,54 @@ def logout(
     revoke_session(db, auth_session.session)
     _clear_auth_cookies(response, settings)
     return MessageResponse(message="Signed out successfully.")
+
+
+@router.patch("/me/username", response_model=AuthResponse)
+def update_username(
+    payload: UpdateUsernameRequest,
+    auth_session: AuthenticatedSession = Depends(verify_csrf_for_session),
+    db: Session = Depends(get_db),
+) -> AuthResponse:
+    try:
+        updated_user = update_user_username(
+            db,
+            user=auth_session.user,
+            new_email=str(payload.email),
+        )
+    except ConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    return AuthResponse(
+        user=UserOut.model_validate(updated_user),
+        csrf_token=auth_session.session.csrf_token,
+    )
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    response: Response,
+    auth_session: AuthenticatedSession = Depends(verify_csrf_for_session),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageResponse:
+    try:
+        change_user_password(
+            db,
+            user=auth_session.user,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+    except InvalidPasswordError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    _clear_auth_cookies(response, settings)
+    return MessageResponse(
+        message="Password updated successfully. All active sessions have been revoked. Please sign in again."
+    )
