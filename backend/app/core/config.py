@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,9 +22,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    session_cookie_name: str = "stockpilot_session"
+    session_cookie_name: str = ""
     csrf_cookie_name: str = "stockpilot_csrf"
-    cookie_secure: bool = False
+    cookie_secure: bool | None = None
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     cookie_domain: str = ""
     session_ttl_hours: int = 12
@@ -48,6 +48,19 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://"):
             return url.replace("postgresql://", "postgresql+psycopg://", 1)
         return url
+
+    @model_validator(mode="after")
+    def apply_environment_defaults(self) -> "Settings":
+        # Firebase Hosting rewrites only forward a cookie literally named "__session".
+        if not self.session_cookie_name.strip():
+            self.session_cookie_name = (
+                "__session" if self.environment == "production" else "stockpilot_session"
+            )
+        if self.cookie_secure is None:
+            self.cookie_secure = self.environment == "production"
+        elif self.environment == "production" and not self.cookie_secure:
+            self.cookie_secure = True
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
