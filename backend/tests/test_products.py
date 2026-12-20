@@ -1,9 +1,16 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.models import Category, Company, Product, User
 from tests.conftest import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
+
+
+def _primary_company_id(test_db_session: Session) -> str:
+    company = test_db_session.scalar(select(Company).limit(1))
+    assert company is not None
+    return str(company.id)
 
 
 def _login(client: TestClient, email: str = TEST_ADMIN_EMAIL, password: str = TEST_ADMIN_PASSWORD) -> str:
@@ -12,28 +19,43 @@ def _login(client: TestClient, email: str = TEST_ADMIN_EMAIL, password: str = TE
     return resp.json()["csrf_token"]
 
 
-def _create_category(client: TestClient, csrf: str, name: str, code: str) -> dict:
+def _create_category(
+    client: TestClient, csrf: str, name: str, code: str, company_id: str | None = None
+) -> dict:
+    payload: dict = {"name": name, "code": code}
+    if company_id is not None:
+        payload["company_id"] = company_id
     resp = client.post(
         "/api/v1/categories",
-        json={"name": name, "code": code},
+        json=payload,
         headers={"X-CSRF-Token": csrf},
     )
     assert resp.status_code == 201
     return resp.json()
 
 
-def test_unauthenticated_and_regular_user_rejected(client: TestClient) -> None:
+def test_unauthenticated_and_regular_user_rejected(
+    client: TestClient, test_db_session: Session
+) -> None:
     assert client.get("/api/v1/products").status_code == 401
     assert client.post("/api/v1/products", json={}).status_code == 401
 
+    company_id = _primary_company_id(test_db_session)
     admin_csrf = _login(client)
+    wh = client.post(
+        "/api/v1/warehouses",
+        json={"company_id": company_id, "name": "Seed Hub", "code": "SEED-PROD-WH"},
+        headers={"X-CSRF-Token": admin_csrf},
+    ).json()
     create_user = client.post(
         "/api/v1/users",
         json={
             "full_name": "Regular User",
             "email": "regular@northstar-test.com",
             "password": "UserPassword123",
-            "role": "user",
+            "role": "warehouse_staff",
+            "company_id": company_id,
+            "warehouse_ids": [wh["id"]],
         },
         headers={"X-CSRF-Token": admin_csrf},
     )
@@ -41,7 +63,7 @@ def test_unauthenticated_and_regular_user_rejected(client: TestClient) -> None:
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": admin_csrf})
 
     user_csrf = _login(client, "regular@northstar-test.com", "UserPassword123")
-    assert client.get("/api/v1/products").status_code == 403
+    assert client.get("/api/v1/products").status_code == 200
     assert (
         client.post(
             "/api/v1/products",
@@ -52,15 +74,19 @@ def test_unauthenticated_and_regular_user_rejected(client: TestClient) -> None:
     )
 
 
-def test_superadmin_creates_searches_filters_edits_and_toggles_products(client: TestClient) -> None:
+def test_superadmin_creates_searches_filters_edits_and_toggles_products(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
-    cat_elec = _create_category(client, csrf, "Electronics", "CAT-ELEC")
-    cat_pkg = _create_category(client, csrf, "Packaging", "CAT-PKG")
+    cat_elec = _create_category(client, csrf, "Electronics", "CAT-ELEC", company_id)
+    cat_pkg = _create_category(client, csrf, "Packaging", "CAT-PKG", company_id)
 
     # Create product with barcode and description
     p1_resp = client.post(
         "/api/v1/products",
         json={
+            "company_id": company_id,
             "name": "Barcode Scanner Pro",
             "sku": "sku-scan-01",
             "category_id": cat_elec["id"],
@@ -82,6 +108,7 @@ def test_superadmin_creates_searches_filters_edits_and_toggles_products(client: 
     p2_resp = client.post(
         "/api/v1/products",
         json={
+            "company_id": company_id,
             "name": "Shipping Box Large",
             "sku": "SKU-BOX-L",
             "category_id": cat_pkg["id"],
@@ -97,6 +124,7 @@ def test_superadmin_creates_searches_filters_edits_and_toggles_products(client: 
     p3_resp = client.post(
         "/api/v1/products",
         json={
+            "company_id": company_id,
             "name": "Shipping Box Small",
             "sku": "SKU-BOX-S",
             "category_id": cat_pkg["id"],
@@ -148,8 +176,24 @@ def test_superadmin_creates_searches_filters_edits_and_toggles_products(client: 
     )
 
 
-def test_duplicate_sku_and_barcode_and_validation(client: TestClient) -> None:
-    csrf = _login(client)
+def test_duplicate_sku_and_barcode_and_validation(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
+    super_csrf = _login(client)
+    client.post(
+        "/api/v1/users",
+        json={
+            "full_name": "CA Products",
+            "email": "ca.prod@northstar-test.com",
+            "password": "UserPassword123",
+            "role": "company_admin",
+            "company_id": company_id,
+        },
+        headers={"X-CSRF-Token": super_csrf},
+    )
+    client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": super_csrf})
+    csrf = _login(client, "ca.prod@northstar-test.com", "UserPassword123")
     cat = _create_category(client, csrf, "Hardware", "CAT-HW")
 
     created = client.post(
@@ -239,16 +283,18 @@ def test_duplicate_sku_and_barcode_and_validation(client: TestClient) -> None:
 
 
 def test_inactive_category_rejected_for_new_product_but_preserved_on_existing_edit(
-    client: TestClient,
+    client: TestClient, test_db_session: Session
 ) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
-    cat_a = _create_category(client, csrf, "Category A", "CAT-A")
-    cat_b = _create_category(client, csrf, "Category B", "CAT-B")
+    cat_a = _create_category(client, csrf, "Category A", "CAT-A", company_id)
+    cat_b = _create_category(client, csrf, "Category B", "CAT-B", company_id)
 
     # Create product under active Category A
     p_resp = client.post(
         "/api/v1/products",
         json={
+            "company_id": company_id,
             "name": "Existing Item",
             "sku": "SKU-EXIST-1",
             "category_id": cat_a["id"],
@@ -274,6 +320,7 @@ def test_inactive_category_rejected_for_new_product_but_preserved_on_existing_ed
         client.post(
             "/api/v1/products",
             json={
+                "company_id": company_id,
                 "name": "Blocked New Item",
                 "sku": "SKU-BLOCK-1",
                 "category_id": cat_a["id"],
@@ -318,16 +365,24 @@ def test_inactive_category_rejected_for_new_product_but_preserved_on_existing_ed
 def test_cross_company_isolation_for_products_and_categories(
     client: TestClient, test_db_session: Session
 ) -> None:
-    other_company = Company(name="Other Corp", slug="other-corp", is_active=True)
+    other_company = Company(code="OTHER-CORP", name="Other Corp", slug="other-corp", is_active=True)
     test_db_session.add(other_company)
     test_db_session.flush()
 
+    primary_ca = User(
+        company_id=test_db_session.scalar(select(Company).limit(1)).id,
+        email="ca@northstar-test.com",
+        full_name="Primary Company Admin",
+        password_hash=hash_password("PrimaryAdmin123"),
+        role="company_admin",
+        is_active=True,
+    )
     other_admin = User(
         company_id=other_company.id,
         email="owner@other-corp.com",
         full_name="Other Owner",
         password_hash=hash_password("OtherOwner123"),
-        role="superadmin",
+        role="company_admin",
         is_active=True,
     )
     other_cat = Category(
@@ -336,7 +391,7 @@ def test_cross_company_isolation_for_products_and_categories(
         code="CAT-OTHER",
         is_active=True,
     )
-    test_db_session.add_all([other_admin, other_cat])
+    test_db_session.add_all([primary_ca, other_admin, other_cat])
     test_db_session.flush()
 
     other_prod = Product(
@@ -351,7 +406,7 @@ def test_cross_company_isolation_for_products_and_categories(
     test_db_session.add(other_prod)
     test_db_session.commit()
 
-    csrf = _login(client)
+    csrf = _login(client, "ca@northstar-test.com", "PrimaryAdmin123")
     own_cat = _create_category(client, csrf, "Own Cat", "CAT-OWN")
 
     # Cannot reference another company's category -> 404
@@ -412,16 +467,19 @@ def test_cross_company_isolation_for_products_and_categories(
     )
 
 
-def test_generate_sku_format_uniqueness_and_no_product_created(client: TestClient) -> None:
+def test_generate_sku_format_uniqueness_and_no_product_created(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
-    cat = _create_category(client, csrf, "Electronics", "CAT-ELEC")
+    cat = _create_category(client, csrf, "Electronics", "CAT-ELEC", company_id)
 
     # Repeated generation yields distinct valid SKUs matching SP-CATELEC-XXXXXX
     generated: set[str] = set()
     for _ in range(5):
         resp = client.post(
             "/api/v1/products/generate-sku",
-            json={"category_id": cat["id"]},
+            json={"company_id": company_id, "category_id": cat["id"]},
             headers={"X-CSRF-Token": csrf},
         )
         assert resp.status_code == 200
@@ -434,7 +492,7 @@ def test_generate_sku_format_uniqueness_and_no_product_created(client: TestClien
     # Generating SKUs without a category falls back to SP-GEN-XXXXXX
     gen_resp = client.post(
         "/api/v1/products/generate-sku",
-        json={},
+        json={"company_id": company_id},
         headers={"X-CSRF-Token": csrf},
     )
     assert gen_resp.status_code == 200
@@ -450,7 +508,7 @@ def test_generate_sku_respects_company_isolation_and_permissions(
     # Unauthenticated -> 401
     assert client.post("/api/v1/products/generate-sku", json={}).status_code == 401
 
-    other_company = Company(name="Second Co", slug="second-co", is_active=True)
+    other_company = Company(code="SECOND-CO", name="Second Co", slug="second-co", is_active=True)
     test_db_session.add(other_company)
     test_db_session.flush()
     other_cat = Category(
@@ -462,7 +520,39 @@ def test_generate_sku_respects_company_isolation_and_permissions(
     test_db_session.add(other_cat)
     test_db_session.commit()
 
-    csrf = _login(client)
+    primary_co_id = _primary_company_id(test_db_session)
+    super_csrf = _login(client)
+    wh2 = client.post(
+        "/api/v1/warehouses",
+        json={"company_id": primary_co_id, "name": "Seed Hub 2", "code": "SEED-PROD-WH2"},
+        headers={"X-CSRF-Token": super_csrf},
+    ).json()
+    client.post(
+        "/api/v1/users",
+        json={
+            "full_name": "CA SKU",
+            "email": "ca.sku@northstar-test.com",
+            "password": "UserPassword123",
+            "role": "company_admin",
+            "company_id": primary_co_id,
+        },
+        headers={"X-CSRF-Token": super_csrf},
+    )
+    client.post(
+        "/api/v1/users",
+        json={
+            "full_name": "Standard User",
+            "email": "std@northstar-test.com",
+            "password": "UserPassword123",
+            "role": "warehouse_staff",
+            "company_id": primary_co_id,
+            "warehouse_ids": [wh2["id"]],
+        },
+        headers={"X-CSRF-Token": super_csrf},
+    )
+    client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": super_csrf})
+
+    csrf = _login(client, "ca.sku@northstar-test.com", "UserPassword123")
     # Cross-company category reference rejected -> 404
     assert (
         client.post(
@@ -474,16 +564,6 @@ def test_generate_sku_respects_company_isolation_and_permissions(
     )
 
     # Regular user cannot generate SKU -> 403
-    client.post(
-        "/api/v1/users",
-        json={
-            "full_name": "Standard User",
-            "email": "std@northstar-test.com",
-            "password": "UserPassword123",
-            "role": "user",
-        },
-        headers={"X-CSRF-Token": csrf},
-    )
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
     user_csrf = _login(client, "std@northstar-test.com", "UserPassword123")
     assert (

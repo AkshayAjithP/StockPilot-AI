@@ -7,6 +7,7 @@ export interface ProductCategorySummary {
 
 export interface Product {
   id: string;
+  company_id?: string;
   name: string;
   sku: string;
   category_id: string;
@@ -20,6 +21,7 @@ export interface Product {
 }
 
 export interface ProductPayload {
+  company_id?: string;
   name: string;
   sku: string;
   category_id: string;
@@ -31,5 +33,6 @@ export interface ProductPayload {
 export interface ProductFilters {
   search?: string;
   category_id?: string;
+  company_id?: string;
   is_active?: "all" | "active" | "inactive";
 }

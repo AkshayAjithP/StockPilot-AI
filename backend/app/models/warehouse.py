@@ -32,3 +32,6 @@ class Warehouse(Base):
     )
 
     company: Mapped["Company"] = relationship("Company", back_populates="warehouses")
+    user_assignments: Mapped[list["UserWarehouseAssignment"]] = relationship(
+        "UserWarehouseAssignment", back_populates="warehouse"
+    )

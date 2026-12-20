@@ -52,7 +52,7 @@ class _ProductBasePayload(BaseModel):
 
 
 class CreateProductRequest(_ProductBasePayload):
-    pass
+    company_id: uuid.UUID | None = None
 
 
 class UpdateProductRequest(_ProductBasePayload):
@@ -65,6 +65,7 @@ class UpdateProductStatusRequest(BaseModel):
 
 class GenerateSkuRequest(BaseModel):
     category_id: uuid.UUID | None = None
+    company_id: uuid.UUID | None = None
 
 
 class GenerateSkuResponse(BaseModel):
@@ -84,6 +85,7 @@ class ProductOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    company_id: uuid.UUID
     name: str
     sku: str
     category_id: uuid.UUID

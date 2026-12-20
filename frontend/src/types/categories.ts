@@ -1,5 +1,6 @@
 export interface Category {
   id: string;
+  company_id?: string;
   name: string;
   code: string;
   description: string | null;
@@ -9,6 +10,7 @@ export interface Category {
 }
 
 export interface CategoryPayload {
+  company_id?: string;
   name: string;
   code: string;
   description?: string | null;

@@ -11,7 +11,8 @@ export interface User {
   role: string;
   is_active: boolean;
   last_login_at: string | null;
-  company: Company;
+  company: Company | null;
+  assigned_warehouse_ids?: string[];
 }
 
 export interface AuthResponse {

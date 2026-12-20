@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { listCategoriesRequest } from "../api/categories";
 import { ApiError } from "../api/client";
+import { listCompaniesRequest } from "../api/companies";
 import {
   createProductRequest,
   generateSkuRequest,
@@ -18,12 +19,13 @@ import {
   updateProductRequest,
   updateProductStatusRequest,
 } from "../api/products";
-import { Button } from "../components/ui/Button";
+import { Button, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
 import { UnitSelector } from "../components/ui/UnitSelector";
 import { CUSTOM_UNIT_VALUE, isStandardUnit } from "../config/units";
 import { useAuth } from "../context/AuthContext";
 import type { Category } from "../types/categories";
+import type { ManagedCompany } from "../types/companies";
 import type { Product } from "../types/products";
 
 const SKU_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
@@ -42,9 +44,16 @@ function formatDate(iso: string): string {
 export function ProductManagementPage() {
   const { user: currentUser } = useAuth();
   const isSuperAdmin = currentUser?.role === "superadmin";
+  const canManageMasterData =
+    isSuperAdmin ||
+    currentUser?.role === "company_admin" ||
+    currentUser?.role === "warehouse_manager" ||
+    currentUser?.role === "warehouse_staff";
+  const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -53,12 +62,14 @@ export function ProductManagementPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const [companyFilter, setCompanyFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
   // Create / Edit form state
   const [formMode, setFormMode] = useState<"closed" | "create" | "edit">("closed");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [companyId, setCompanyId] = useState("");
   const [name, setName] = useState("");
   const [sku, setSku] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -69,6 +80,7 @@ export function ProductManagementPage() {
   const [isGeneratingSku, setIsGeneratingSku] = useState(false);
   const [skuError, setSkuError] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<{
+    companyId?: string;
     name?: string;
     sku?: string;
     categoryId?: string;
@@ -81,14 +93,22 @@ export function ProductManagementPage() {
     setLoadError(null);
     const data = await listProductsRequest({
       search: searchQuery,
+      company_id: isSuperAdmin ? companyFilter : undefined,
       category_id: categoryFilter,
       is_active: statusFilter,
     });
     setProducts(data);
-  }, [searchQuery, categoryFilter, statusFilter]);
+  }, [isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter]);
 
   useEffect(() => {
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin) return;
+    listCompaniesRequest()
+      .then(setCompanies)
+      .catch(() => {});
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    if (!canManageMasterData) {
       setIsLoading(false);
       return;
     }
@@ -106,10 +126,10 @@ export function ProductManagementPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [canManageMasterData]);
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!canManageMasterData) return;
 
     let active = true;
     setIsLoading(true);
@@ -117,6 +137,7 @@ export function ProductManagementPage() {
 
     listProductsRequest({
       search: searchQuery,
+      company_id: isSuperAdmin ? companyFilter : undefined,
       category_id: categoryFilter,
       is_active: statusFilter,
     })
@@ -139,10 +160,24 @@ export function ProductManagementPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, searchQuery, categoryFilter, statusFilter]);
+  }, [canManageMasterData, isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter]);
+
+  const companyNameById = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.name])),
+    [companies]
+  );
+
+  const activeCompanies = useMemo(
+    () => companies.filter((c) => c.is_active),
+    [companies]
+  );
 
   const selectableCategories = useMemo(() => {
-    const activeCats = categories.filter((c) => c.is_active);
+    const activeCats = categories.filter(
+      (c) =>
+        c.is_active &&
+        (!isSuperAdmin || !companyId || !c.company_id || c.company_id === companyId)
+    );
     if (
       formMode === "edit" &&
       editingProduct &&
@@ -162,9 +197,9 @@ export function ProductManagementPage() {
       ];
     }
     return activeCats;
-  }, [categories, formMode, editingProduct]);
+  }, [categories, formMode, editingProduct, isSuperAdmin, companyId]);
 
-  if (!isSuperAdmin) {
+  if (!canManageMasterData) {
     return (
       <div>
         <div className="sp-page-header">
@@ -176,9 +211,9 @@ export function ProductManagementPage() {
           <div className="sp-placeholder-icon" aria-hidden="true">
             <ShieldAlert size={24} />
           </div>
-          <h2 className="sp-placeholder-title">Super Admin access required</h2>
+          <h2 className="sp-placeholder-title">Administrator access required</h2>
           <p className="sp-placeholder-desc">
-            Only authenticated Super Admins can create, edit, or manage products.
+            Only authenticated Super Admins or Company Admins can create, edit, or manage products.
           </p>
         </section>
       </div>
@@ -188,6 +223,7 @@ export function ProductManagementPage() {
   function closeForm() {
     setFormMode("closed");
     setEditingProduct(null);
+    setCompanyId("");
     setName("");
     setSku("");
     setCategoryId("");
@@ -204,9 +240,19 @@ export function ProductManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingProduct(null);
+    const defaultCompanyId = isSuperAdmin
+      ? companyFilter !== "all"
+        ? companyFilter
+        : (activeCompanies[0]?.id ?? "")
+      : "";
+    setCompanyId(defaultCompanyId);
     setName("");
     setSku("");
-    const firstActive = categories.find((c) => c.is_active);
+    const firstActive = categories.find(
+      (c) =>
+        c.is_active &&
+        (!isSuperAdmin || !defaultCompanyId || !c.company_id || c.company_id === defaultCompanyId)
+    );
     setCategoryId(firstActive?.id ?? "");
     setUnitSelection(DEFAULT_UNIT);
     setCustomUnit("");
@@ -222,6 +268,7 @@ export function ProductManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingProduct(product);
+    setCompanyId(product.company_id ?? "");
     setName(product.name);
     setSku(product.sku);
     setCategoryId(product.category_id);
@@ -246,7 +293,10 @@ export function ProductManagementPage() {
     setFormError(null);
     setIsGeneratingSku(true);
     try {
-      const response = await generateSkuRequest(categoryId || undefined);
+      const response = await generateSkuRequest(
+        categoryId || undefined,
+        isSuperAdmin ? companyId || undefined : undefined
+      );
       setSku(response.sku);
       if (formErrors.sku) {
         setFormErrors((prev) => ({ ...prev, sku: undefined }));
@@ -273,12 +323,16 @@ export function ProductManagementPage() {
     const resolvedUnit =
       unitSelection === CUSTOM_UNIT_VALUE ? customUnit.trim() : unitSelection;
     const errors: {
+      companyId?: string;
       name?: string;
       sku?: string;
       categoryId?: string;
       unitOfMeasure?: string;
     } = {};
 
+    if (isSuperAdmin && formMode === "create" && !companyId) {
+      errors.companyId = "Company is required.";
+    }
     if (!trimmedName) {
       errors.name = "Product name is required.";
     }
@@ -303,6 +357,7 @@ export function ProductManagementPage() {
     }
 
     const payload = {
+      ...(isSuperAdmin && formMode === "create" ? { company_id: companyId } : {}),
       name: trimmedName,
       sku: normalizedSku,
       category_id: categoryId,
@@ -365,12 +420,18 @@ export function ProductManagementPage() {
     <div>
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title">Products</h1>
+          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            <span>Products</span>
+            {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
+          </h1>
           <p className="sp-page-subtitle">
-            Manage the company-wide product catalog shared across all warehouses.
+            {canWrite
+              ? "Manage the company-wide product catalog shared across all warehouses."
+              : "View the company product catalog (read-only access)."}
           </p>
         </div>
 
+        {canWrite && (
         <Button
           type="button"
           variant={formMode !== "closed" ? "secondary" : "primary"}
@@ -386,6 +447,7 @@ export function ProductManagementPage() {
             </>
           )}
         </Button>
+        )}
       </div>
 
       <div className="sp-settings-stack">
@@ -403,7 +465,7 @@ export function ProductManagementPage() {
           </div>
         )}
 
-        {formMode !== "closed" && (
+        {canWrite && formMode !== "closed" && (
           <section className="sp-card" aria-labelledby="product-form-heading">
             <div className="sp-settings-card-header">
               <div className="sp-settings-icon" aria-hidden="true">
@@ -430,6 +492,46 @@ export function ProductManagementPage() {
               )}
 
               <div className="sp-form-grid">
+                {isSuperAdmin && (
+                  <div className="sp-field">
+                    <label htmlFor="product-company" className="sp-label">
+                      Company <span className="sp-field-required">*</span>
+                    </label>
+                    <select
+                      id="product-company"
+                      value={companyId}
+                      onChange={(e) => {
+                        const nextCompId = e.target.value;
+                        setCompanyId(nextCompId);
+                        const firstCat = categories.find(
+                          (c) =>
+                            c.is_active &&
+                            (!nextCompId || !c.company_id || c.company_id === nextCompId)
+                        );
+                        setCategoryId(firstCat?.id ?? "");
+                        if (formErrors.companyId) {
+                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
+                        }
+                      }}
+                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
+                      disabled={isSaving || formMode === "edit"}
+                    >
+                      <option value="">Select company...</option>
+                      {companies
+                        .filter((c) => c.is_active || c.id === companyId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                    {formErrors.companyId && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.companyId}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="sp-field">
                   <label htmlFor="product-name" className="sp-label">
                     Product name
@@ -621,6 +723,22 @@ export function ProductManagementPage() {
             />
           </div>
 
+          {isSuperAdmin && (
+            <select
+              aria-label="Filter by company"
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+              className="sp-input sp-filter-select"
+            >
+              <option value="all">All Companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             aria-label="Filter by category"
             value={categoryFilter}
@@ -677,13 +795,14 @@ export function ProductManagementPage() {
                 <thead>
                   <tr>
                     <th>Product</th>
+                    {isSuperAdmin && <th>Company</th>}
                     <th>SKU</th>
                     <th>Category</th>
                     <th>Unit</th>
                     <th>Barcode</th>
                     <th>Status</th>
                     <th>Created</th>
-                    <th style={{ textAlign: "right" }}>Actions</th>
+                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -699,6 +818,11 @@ export function ProductManagementPage() {
                             </div>
                           )}
                         </td>
+                        {isSuperAdmin && (
+                          <td className="sp-table-secondary">
+                            {(product.company_id && companyNameById.get(product.company_id)) ?? "—"}
+                          </td>
+                        )}
                         <td>
                           <span className="sp-badge sp-badge-neutral">{product.sku}</span>
                         </td>
@@ -722,6 +846,7 @@ export function ProductManagementPage() {
                           </span>
                         </td>
                         <td className="sp-table-secondary">{formatDate(product.created_at)}</td>
+                        {canWrite && (
                         <td style={{ textAlign: "right" }}>
                           <div className="sp-table-actions">
                             <Button
@@ -748,6 +873,7 @@ export function ProductManagementPage() {
                             </Button>
                           </div>
                         </td>
+                        )}
                       </tr>
                     );
                   })}

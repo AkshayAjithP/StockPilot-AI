@@ -49,7 +49,7 @@ class _CategoryBasePayload(BaseModel):
 
 
 class CreateCategoryRequest(_CategoryBasePayload):
-    pass
+    company_id: uuid.UUID | None = None
 
 
 class UpdateCategoryRequest(_CategoryBasePayload):
@@ -64,6 +64,7 @@ class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    company_id: uuid.UUID
     name: str
     code: str
     description: str | None = None

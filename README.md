@@ -114,3 +114,7 @@ npm run build
 | `POST` | `/api/v1/auth/logout` | Session cookie + `X-CSRF-Token` | Revokes session in PostgreSQL and clears cookies |
 
 Public registration is intentionally disabled. Initial company and administrator accounts are created exclusively through `python -m app.scripts.seed`.
+
+## UI Design System
+
+All frontend pages and components follow the permanent StockPilot AI design system documented in [docs/UI_DESIGN_GUIDELINES.md](docs/UI_DESIGN_GUIDELINES.md) and enforced via `.agent/rules/ui-design-system.md`.

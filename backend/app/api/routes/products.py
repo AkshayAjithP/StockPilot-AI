@@ -3,7 +3,13 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_superadmin, require_superadmin_with_csrf
+from app.api.deps import (
+    require_master_data_admin_with_csrf,
+    require_master_data_reader,
+    resolve_create_company_id,
+    resolve_list_company_id,
+    resolve_target_company_id,
+)
 from app.db.session import get_db
 from app.schemas.products import (
     CreateProductRequest,
@@ -31,13 +37,14 @@ router = APIRouter(prefix="/products", tags=["Product Management"])
 def list_products(
     search: str | None = Query(default=None, max_length=200),
     category_id: uuid.UUID | None = Query(default=None),
+    company_id: uuid.UUID | None = Query(default=None),
     is_active: bool | None = Query(default=None),
-    auth_session: AuthenticatedSession = Depends(require_superadmin),
+    auth_session: AuthenticatedSession = Depends(require_master_data_reader),
     db: Session = Depends(get_db),
 ) -> list[ProductOut]:
     products = list_company_products(
         db,
-        auth_session.user.company_id,
+        resolve_list_company_id(auth_session.user, company_id),
         search=search,
         category_id=category_id,
         is_active=is_active,
@@ -45,16 +52,39 @@ def list_products(
     return [ProductOut.model_validate(p) for p in products]
 
 
+@router.get("/{product_id}", response_model=ProductOut)
+def get_product(
+    product_id: uuid.UUID,
+    auth_session: AuthenticatedSession = Depends(require_master_data_reader),
+    db: Session = Depends(get_db),
+) -> ProductOut:
+    from app.services.product_service import _get_company_product
+
+    try:
+        product = _get_company_product(
+            db,
+            company_id=resolve_target_company_id(auth_session.user),
+            product_id=product_id,
+        )
+    except ProductNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    return ProductOut.model_validate(product)
+
+
 @router.post("", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
 def create_product(
     payload: CreateProductRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_master_data_admin_with_csrf),
     db: Session = Depends(get_db),
 ) -> ProductOut:
+    target_company_id = resolve_create_company_id(db, auth_session.user, payload.company_id)
     try:
         product = create_company_product(
             db,
-            company_id=auth_session.user.company_id,
+            company_id=target_company_id,
             name=payload.name,
             sku=payload.sku,
             category_id=payload.category_id,
@@ -74,13 +104,13 @@ def create_product(
 def update_product(
     product_id: uuid.UUID,
     payload: UpdateProductRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_master_data_admin_with_csrf),
     db: Session = Depends(get_db),
 ) -> ProductOut:
     try:
         product = update_company_product(
             db,
-            company_id=auth_session.user.company_id,
+            company_id=resolve_target_company_id(auth_session.user),
             product_id=product_id,
             name=payload.name,
             sku=payload.sku,
@@ -102,13 +132,14 @@ def update_product(
 @router.post("/generate-sku", response_model=GenerateSkuResponse)
 def generate_sku(
     payload: GenerateSkuRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_master_data_admin_with_csrf),
     db: Session = Depends(get_db),
 ) -> GenerateSkuResponse:
+    target_company_id = resolve_create_company_id(db, auth_session.user, payload.company_id)
     try:
         sku = generate_unique_sku(
             db,
-            company_id=auth_session.user.company_id,
+            company_id=target_company_id,
             category_id=payload.category_id,
         )
     except InvalidCategoryError as exc:
@@ -123,13 +154,13 @@ def generate_sku(
 def update_product_status(
     product_id: uuid.UUID,
     payload: UpdateProductStatusRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_master_data_admin_with_csrf),
     db: Session = Depends(get_db),
 ) -> ProductOut:
     try:
         product = set_product_active_status(
             db,
-            company_id=auth_session.user.company_id,
+            company_id=resolve_target_company_id(auth_session.user),
             product_id=product_id,
             is_active=payload.is_active,
         )

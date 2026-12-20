@@ -12,22 +12,22 @@ class CategoryNotFoundError(Exception):
     """Raised when a category does not exist within the acting user's company."""
 
 
-def list_company_categories(db: Session, company_id: uuid.UUID) -> list[Category]:
-    stmt = (
-        select(Category)
-        .where(Category.company_id == company_id)
-        .order_by(Category.created_at.desc(), Category.code.asc())
-    )
+def list_company_categories(
+    db: Session, company_id: uuid.UUID | None = None
+) -> list[Category]:
+    stmt = select(Category)
+    if company_id is not None:
+        stmt = stmt.where(Category.company_id == company_id)
+    stmt = stmt.order_by(Category.created_at.desc(), Category.code.asc())
     return list(db.execute(stmt).scalars().all())
 
 
 def _get_company_category(
-    db: Session, *, company_id: uuid.UUID, category_id: uuid.UUID
+    db: Session, *, company_id: uuid.UUID | None, category_id: uuid.UUID
 ) -> Category:
-    stmt = select(Category).where(
-        Category.id == category_id,
-        Category.company_id == company_id,
-    )
+    stmt = select(Category).where(Category.id == category_id)
+    if company_id is not None:
+        stmt = stmt.where(Category.company_id == company_id)
     category = db.execute(stmt).scalar_one_or_none()
     if category is None:
         raise CategoryNotFoundError("Category not found.")
@@ -73,7 +73,7 @@ def create_company_category(
 def update_company_category(
     db: Session,
     *,
-    company_id: uuid.UUID,
+    company_id: uuid.UUID | None,
     category_id: uuid.UUID,
     name: str,
     code: str,
@@ -87,7 +87,7 @@ def update_company_category(
     if category.code != normalized_code:
         existing = db.execute(
             select(Category.id).where(
-                Category.company_id == company_id,
+                Category.company_id == category.company_id,
                 Category.code == normalized_code,
                 Category.id != category.id,
             )
@@ -112,7 +112,7 @@ def update_company_category(
 def set_category_active_status(
     db: Session,
     *,
-    company_id: uuid.UUID,
+    company_id: uuid.UUID | None,
     category_id: uuid.UUID,
     is_active: bool,
 ) -> Category:

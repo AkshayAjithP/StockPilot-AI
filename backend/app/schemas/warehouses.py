@@ -50,7 +50,7 @@ class _WarehouseBasePayload(BaseModel):
 
 
 class CreateWarehouseRequest(_WarehouseBasePayload):
-    pass
+    company_id: uuid.UUID | None = None
 
 
 class UpdateWarehouseRequest(_WarehouseBasePayload):
@@ -65,6 +65,7 @@ class WarehouseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    company_id: uuid.UUID
     name: str
     code: str
     address: str | None = None

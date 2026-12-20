@@ -1,8 +1,12 @@
 import { apiRequest } from "./client";
 import type { Category, CategoryPayload } from "../types/categories";
 
-export function listCategoriesRequest(): Promise<Category[]> {
-  return apiRequest<Category[]>("/api/v1/categories", {
+export function listCategoriesRequest(companyId?: string): Promise<Category[]> {
+  const query =
+    companyId && companyId !== "all"
+      ? `?company_id=${encodeURIComponent(companyId)}`
+      : "";
+  return apiRequest<Category[]>(`/api/v1/categories${query}`, {
     method: "GET",
   });
 }

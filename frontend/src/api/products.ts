@@ -9,6 +9,9 @@ export function listProductsRequest(filters: ProductFilters = {}): Promise<Produ
   if (filters.category_id && filters.category_id !== "all") {
     params.set("category_id", filters.category_id);
   }
+  if (filters.company_id && filters.company_id !== "all") {
+    params.set("company_id", filters.company_id);
+  }
   if (filters.is_active === "active") {
     params.set("is_active", "true");
   } else if (filters.is_active === "inactive") {
@@ -39,10 +42,16 @@ export function updateProductRequest(
   });
 }
 
-export function generateSkuRequest(categoryId?: string): Promise<{ sku: string }> {
+export function generateSkuRequest(
+  categoryId?: string,
+  companyId?: string
+): Promise<{ sku: string }> {
   return apiRequest<{ sku: string }>("/api/v1/products/generate-sku", {
     method: "POST",
-    body: JSON.stringify({ category_id: categoryId || null }),
+    body: JSON.stringify({
+      category_id: categoryId || null,
+      company_id: companyId || null,
+    }),
     includeCsrf: true,
   });
 }

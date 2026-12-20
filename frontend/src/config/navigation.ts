@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Boxes,
+  Building2,
   FolderKanban,
   LayoutDashboard,
   Package,
@@ -21,6 +22,7 @@ export interface NavItem {
   icon: LucideIcon;
   section: "Core" | "Operations" | "Administration";
   description: string;
+  allowedRoles?: string[];
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -39,6 +41,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Package,
     section: "Core",
     description: "Catalog management for SKUs, variants, and product specifications.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "categories",
@@ -47,6 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: FolderKanban,
     section: "Core",
     description: "Structured product taxonomy and grouping rules.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "warehouses",
@@ -55,6 +59,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Warehouse,
     section: "Core",
     description: "Multi-site warehouse locations, zones, and capacity configuration.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "suppliers",
@@ -63,6 +68,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Truck,
     section: "Core",
     description: "Vendor directory, lead times, and procurement contacts.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager"],
   },
   {
     id: "inventory",
@@ -105,12 +111,22 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Inventory valuation, turnover, and operational reporting.",
   },
   {
+    id: "companies",
+    label: "Companies",
+    path: "/dashboard/companies",
+    icon: Building2,
+    section: "Administration",
+    description: "Manage tenant organizations, registration details, and company status.",
+    allowedRoles: ["superadmin"],
+  },
+  {
     id: "user-management",
     label: "User Management",
     path: "/dashboard/user-management",
     icon: Users,
     section: "Administration",
     description: "Manage administrators, warehouse managers, and employee access.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager"],
   },
   {
     id: "settings",

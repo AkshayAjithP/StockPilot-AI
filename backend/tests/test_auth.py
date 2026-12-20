@@ -33,7 +33,7 @@ def test_successful_login_sets_httponly_cookie_and_returns_profile(
     assert response.status_code == 200
     body = response.json()
     assert body["user"]["email"] == TEST_ADMIN_EMAIL
-    assert body["user"]["company"]["name"] == "Northstar Test Logistics"
+    assert body["user"]["company"] is None
     assert "csrf_token" in body and len(body["csrf_token"]) > 16
     assert "password_hash" not in body["user"]
 

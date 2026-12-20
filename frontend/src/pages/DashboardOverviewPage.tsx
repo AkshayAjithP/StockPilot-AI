@@ -11,7 +11,7 @@ export function DashboardOverviewPage() {
           Welcome, {user?.full_name ?? "Administrator"}
         </h1>
         <p className="sp-page-subtitle">
-          {user?.company.name ?? "StockPilot AI"} &middot; Enterprise inventory workspace
+          {user?.company?.name ?? "StockPilot AI"} &middot; Enterprise inventory workspace
         </p>
       </div>
 
@@ -38,7 +38,7 @@ export function DashboardOverviewPage() {
         <div className="sp-info-grid">
           <div className="sp-info-tile">
             <div className="sp-info-tile-label">Organization</div>
-            <div className="sp-info-tile-value">{user?.company.name ?? "—"}</div>
+            <div className="sp-info-tile-value">{user?.company?.name ?? "Platform Administration"}</div>
           </div>
           <div className="sp-info-tile">
             <div className="sp-info-tile-label">Signed-in Role</div>

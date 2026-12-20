@@ -1,0 +1,136 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_superadmin, require_superadmin_with_csrf
+from app.db.session import get_db
+from app.schemas.companies import (
+    CreateCompanyRequest,
+    ManagedCompanyOut,
+    UpdateCompanyRequest,
+    UpdateCompanyStatusRequest,
+)
+from app.services.auth_service import AuthenticatedSession, ConflictError
+from app.services.company_service import (
+    CompanyNotFoundError,
+    SelfCompanyDeactivationError,
+    create_company,
+    get_company_by_id,
+    list_companies,
+    set_company_active_status,
+    update_company,
+)
+
+router = APIRouter(prefix="/companies", tags=["Company Management"])
+
+
+@router.get("", response_model=list[ManagedCompanyOut])
+def list_all_companies(
+    search: str | None = Query(default=None, max_length=200),
+    is_active: bool | None = Query(default=None),
+    _auth_session: AuthenticatedSession = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+) -> list[ManagedCompanyOut]:
+    companies = list_companies(db, search=search, is_active=is_active)
+    return [ManagedCompanyOut.model_validate(c) for c in companies]
+
+
+@router.get("/{company_id}", response_model=ManagedCompanyOut)
+def get_company_details(
+    company_id: uuid.UUID,
+    _auth_session: AuthenticatedSession = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+) -> ManagedCompanyOut:
+    try:
+        company = get_company_by_id(db, company_id)
+    except CompanyNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return ManagedCompanyOut.model_validate(company)
+
+
+@router.post("", response_model=ManagedCompanyOut, status_code=status.HTTP_201_CREATED)
+def create_new_company(
+    payload: CreateCompanyRequest,
+    _auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ManagedCompanyOut:
+    try:
+        company = create_company(
+            db,
+            code=payload.code,
+            name=payload.name,
+            is_active=payload.is_active,
+            email=str(payload.email) if payload.email else None,
+            phone=payload.phone,
+            website=payload.website,
+            tax_id=payload.tax_id,
+            address=payload.address,
+            city=payload.city,
+            state=payload.state,
+            postal_code=payload.postal_code,
+            country=payload.country,
+            description=payload.description,
+        )
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return ManagedCompanyOut.model_validate(company)
+
+
+@router.put("/{company_id}", response_model=ManagedCompanyOut)
+def update_existing_company(
+    company_id: uuid.UUID,
+    payload: UpdateCompanyRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ManagedCompanyOut:
+    try:
+        company = update_company(
+            db,
+            acting_company_id=auth_session.user.company_id,
+            company_id=company_id,
+            code=payload.code,
+            name=payload.name,
+            is_active=payload.is_active,
+            email=str(payload.email) if payload.email else None,
+            phone=payload.phone,
+            website=payload.website,
+            tax_id=payload.tax_id,
+            address=payload.address,
+            city=payload.city,
+            state=payload.state,
+            postal_code=payload.postal_code,
+            country=payload.country,
+            description=payload.description,
+        )
+    except SelfCompanyDeactivationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except CompanyNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return ManagedCompanyOut.model_validate(company)
+
+
+@router.patch("/{company_id}/status", response_model=ManagedCompanyOut)
+def update_company_status(
+    company_id: uuid.UUID,
+    payload: UpdateCompanyStatusRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> ManagedCompanyOut:
+    try:
+        company = set_company_active_status(
+            db,
+            acting_company_id=auth_session.user.company_id,
+            company_id=company_id,
+            is_active=payload.is_active,
+        )
+    except SelfCompanyDeactivationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except CompanyNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    return ManagedCompanyOut.model_validate(company)

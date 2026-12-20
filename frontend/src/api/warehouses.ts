@@ -1,8 +1,12 @@
 import { apiRequest } from "./client";
 import type { Warehouse, WarehousePayload } from "../types/warehouses";
 
-export function listWarehousesRequest(): Promise<Warehouse[]> {
-  return apiRequest<Warehouse[]>("/api/v1/warehouses", {
+export function listWarehousesRequest(companyId?: string): Promise<Warehouse[]> {
+  const query =
+    companyId && companyId !== "all"
+      ? `?company_id=${encodeURIComponent(companyId)}`
+      : "";
+  return apiRequest<Warehouse[]>(`/api/v1/warehouses${query}`, {
     method: "GET",
   });
 }

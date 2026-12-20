@@ -1,8 +1,9 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Spinner } from "./Spinner";
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary";
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md" | "lg";
   fullWidth?: boolean;
   isLoading?: boolean;
   children: ReactNode;
@@ -10,6 +11,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({
   variant = "primary",
+  size = "md",
   fullWidth = false,
   isLoading = false,
   disabled,
@@ -19,7 +21,8 @@ export function Button({
 }: ButtonProps) {
   const classes = [
     "sp-btn",
-    variant === "primary" ? "sp-btn-primary" : "sp-btn-secondary",
+    `sp-btn-${variant}`,
+    size !== "md" ? `sp-btn-${size}` : "",
     fullWidth ? "sp-btn-full" : "",
     className,
   ]
@@ -28,8 +31,39 @@ export function Button({
 
   return (
     <button className={classes} disabled={disabled || isLoading} {...props}>
-      {isLoading && <Spinner size={16} />}
-      <span>{children}</span>
+      {isLoading && <Spinner size={size === "sm" ? 14 : 16} />}
+      {children}
+    </button>
+  );
+}
+
+export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "default" | "ghost";
+  size?: "sm" | "md";
+  label: string;
+  children: ReactNode;
+}
+
+export function IconButton({
+  variant = "default",
+  size = "md",
+  label,
+  className = "",
+  children,
+  ...props
+}: IconButtonProps) {
+  const classes = [
+    "sp-icon-button",
+    variant === "ghost" ? "sp-icon-button-ghost" : "",
+    size === "sm" ? "sp-icon-button-sm" : "",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <button type="button" aria-label={label} title={label} className={classes} {...props}>
+      {children}
     </button>
   );
 }

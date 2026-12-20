@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,15 +9,17 @@ import {
   X,
 } from "lucide-react";
 import { ApiError } from "../api/client";
+import { listCompaniesRequest } from "../api/companies";
 import {
   createWarehouseRequest,
   listWarehousesRequest,
   updateWarehouseRequest,
   updateWarehouseStatusRequest,
 } from "../api/warehouses";
-import { Button } from "../components/ui/Button";
+import { Button, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
+import type { ManagedCompany } from "../types/companies";
 import type { Warehouse } from "../types/warehouses";
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
@@ -35,8 +37,16 @@ function formatDate(iso: string): string {
 export function WarehouseManagementPage() {
   const { user: currentUser } = useAuth();
   const isSuperAdmin = currentUser?.role === "superadmin";
+  const canManageMasterData =
+    isSuperAdmin ||
+    currentUser?.role === "company_admin" ||
+    currentUser?.role === "warehouse_manager" ||
+    currentUser?.role === "warehouse_staff";
+  const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [companies, setCompanies] = useState<ManagedCompany[]>([]);
+  const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -46,16 +56,28 @@ export function WarehouseManagementPage() {
   // Create / Edit form state
   const [formMode, setFormMode] = useState<"closed" | "create" | "edit">("closed");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [companyId, setCompanyId] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [address, setAddress] = useState("");
   const [description, setDescription] = useState("");
-  const [formErrors, setFormErrors] = useState<{ name?: string; code?: string }>({});
+  const [formErrors, setFormErrors] = useState<{
+    companyId?: string;
+    name?: string;
+    code?: string;
+  }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin) return;
+    listCompaniesRequest()
+      .then(setCompanies)
+      .catch(() => {});
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    if (!canManageMasterData) {
       setIsLoading(false);
       return;
     }
@@ -64,7 +86,7 @@ export function WarehouseManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listWarehousesRequest()
+    listWarehousesRequest(isSuperAdmin ? companyFilter : undefined)
       .then((data) => {
         if (!active) return;
         setWarehouses(data);
@@ -84,9 +106,19 @@ export function WarehouseManagementPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [canManageMasterData, isSuperAdmin, companyFilter]);
 
-  if (!isSuperAdmin) {
+  const companyNameById = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.name])),
+    [companies]
+  );
+
+  const activeCompanies = useMemo(
+    () => companies.filter((c) => c.is_active),
+    [companies]
+  );
+
+  if (!canManageMasterData) {
     return (
       <div>
         <div className="sp-page-header">
@@ -98,9 +130,9 @@ export function WarehouseManagementPage() {
           <div className="sp-placeholder-icon" aria-hidden="true">
             <ShieldAlert size={24} />
           </div>
-          <h2 className="sp-placeholder-title">Super Admin access required</h2>
+          <h2 className="sp-placeholder-title">Administrator access required</h2>
           <p className="sp-placeholder-desc">
-            Only authenticated Super Admins can create, edit, or manage warehouses.
+            Only authenticated Super Admins or Company Admins can create, edit, or manage warehouses.
           </p>
         </section>
       </div>
@@ -110,6 +142,7 @@ export function WarehouseManagementPage() {
   function closeForm() {
     setFormMode("closed");
     setEditingId(null);
+    setCompanyId("");
     setName("");
     setCode("");
     setAddress("");
@@ -122,6 +155,13 @@ export function WarehouseManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingId(null);
+    setCompanyId(
+      isSuperAdmin
+        ? companyFilter !== "all"
+          ? companyFilter
+          : (activeCompanies[0]?.id ?? "")
+        : ""
+    );
     setName("");
     setCode("");
     setAddress("");
@@ -135,6 +175,7 @@ export function WarehouseManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingId(warehouse.id);
+    setCompanyId(warehouse.company_id ?? "");
     setName(warehouse.name);
     setCode(warehouse.code);
     setAddress(warehouse.address ?? "");
@@ -152,8 +193,11 @@ export function WarehouseManagementPage() {
 
     const trimmedName = name.trim();
     const normalizedCode = code.trim().toUpperCase();
-    const errors: { name?: string; code?: string } = {};
+    const errors: { companyId?: string; name?: string; code?: string } = {};
 
+    if (isSuperAdmin && formMode === "create" && !companyId) {
+      errors.companyId = "Company is required.";
+    }
     if (!trimmedName) {
       errors.name = "Warehouse name is required.";
     }
@@ -169,6 +213,7 @@ export function WarehouseManagementPage() {
     }
 
     const payload = {
+      ...(isSuperAdmin && formMode === "create" ? { company_id: companyId } : {}),
       name: trimmedName,
       code: normalizedCode,
       address: address.trim() || null,
@@ -226,12 +271,20 @@ export function WarehouseManagementPage() {
     <div>
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title">Warehouses</h1>
+          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            <span>Warehouses</span>
+            {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
+          </h1>
           <p className="sp-page-subtitle">
-            Create and manage warehouse locations for {currentUser?.company.name ?? "your organization"}.
+            {isSuperAdmin
+              ? "Create and manage warehouse locations across all companies."
+              : canWrite
+                ? `Create and manage warehouse locations for ${currentUser?.company?.name ?? "your organization"}.`
+                : "View warehouses assigned to your account."}
           </p>
         </div>
 
+        {canWrite && (
         <Button
           type="button"
           variant={formMode !== "closed" ? "secondary" : "primary"}
@@ -247,6 +300,7 @@ export function WarehouseManagementPage() {
             </>
           )}
         </Button>
+        )}
       </div>
 
       <div className="sp-settings-stack">
@@ -264,7 +318,7 @@ export function WarehouseManagementPage() {
           </div>
         )}
 
-        {formMode !== "closed" && (
+        {canWrite && formMode !== "closed" && (
           <section className="sp-card" aria-labelledby="warehouse-form-heading">
             <div className="sp-settings-card-header">
               <div className="sp-settings-icon" aria-hidden="true">
@@ -291,6 +345,39 @@ export function WarehouseManagementPage() {
               )}
 
               <div className="sp-form-grid">
+                {isSuperAdmin && (
+                  <div className="sp-field">
+                    <label htmlFor="warehouse-company" className="sp-label">
+                      Company <span className="sp-field-required">*</span>
+                    </label>
+                    <select
+                      id="warehouse-company"
+                      value={companyId}
+                      onChange={(e) => {
+                        setCompanyId(e.target.value);
+                        if (formErrors.companyId) {
+                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
+                        }
+                      }}
+                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
+                      disabled={isSaving || formMode === "edit"}
+                    >
+                      <option value="">Select company...</option>
+                      {companies
+                        .filter((c) => c.is_active || c.id === companyId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                    {formErrors.companyId && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.companyId}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="sp-field">
                   <label htmlFor="warehouse-name" className="sp-label">
                     Warehouse name
@@ -389,6 +476,25 @@ export function WarehouseManagementPage() {
         )}
 
         <section className="sp-card sp-table-card" aria-label="Company warehouses">
+          {isSuperAdmin && (
+            <div className="sp-toolbar">
+              <div className="sp-toolbar-filters">
+                <select
+                  aria-label="Filter by company"
+                  className="sp-input sp-select sp-toolbar-select"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                >
+                  <option value="all">All Companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
           {isLoading ? (
             <div className="sp-table-state" role="status">
               <Spinner size={20} />
@@ -411,12 +517,13 @@ export function WarehouseManagementPage() {
                 <thead>
                   <tr>
                     <th>Warehouse</th>
+                    {isSuperAdmin && <th>Company</th>}
                     <th>Code</th>
                     <th>Location</th>
                     <th>Description</th>
                     <th>Status</th>
                     <th>Created</th>
-                    <th style={{ textAlign: "right" }}>Actions</th>
+                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -425,6 +532,11 @@ export function WarehouseManagementPage() {
                     return (
                       <tr key={warehouse.id}>
                         <td className="sp-table-primary">{warehouse.name}</td>
+                        {isSuperAdmin && (
+                          <td className="sp-table-secondary">
+                            {(warehouse.company_id && companyNameById.get(warehouse.company_id)) ?? "—"}
+                          </td>
+                        )}
                         <td>
                           <span className="sp-badge sp-badge-neutral">{warehouse.code}</span>
                         </td>
@@ -442,6 +554,7 @@ export function WarehouseManagementPage() {
                           </span>
                         </td>
                         <td className="sp-table-secondary">{formatDate(warehouse.created_at)}</td>
+                        {canWrite && (
                         <td style={{ textAlign: "right" }}>
                           <div className="sp-table-actions">
                             <Button
@@ -468,6 +581,7 @@ export function WarehouseManagementPage() {
                             </Button>
                           </div>
                         </td>
+                        )}
                       </tr>
                     );
                   })}

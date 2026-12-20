@@ -50,7 +50,7 @@ describe("Warehouse Management page", () => {
     renderWarehouses();
 
     expect(
-      await screen.findByRole("heading", { name: /super admin access required/i })
+      await screen.findByRole("heading", { name: /administrator access required/i })
     ).toBeInTheDocument();
   });
 
@@ -74,13 +74,41 @@ describe("Warehouse Management page", () => {
 
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify(superAdminAuth), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ...updated, is_active: false }), { status: 200 })
-      );
+      .mockImplementation(async (input, init) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        if (url.includes("/api/v1/auth/me")) {
+          return new Response(JSON.stringify(superAdminAuth), { status: 200 });
+        }
+        if (url.includes("/api/v1/companies")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "22222222-2222-2222-2222-222222222222",
+                name: "Northstar Logistics",
+                code: "NSL",
+                is_active: true,
+              },
+            ]),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/api/v1/warehouses") && method === "GET") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url.includes("/api/v1/warehouses") && method === "POST") {
+          return new Response(JSON.stringify(created), { status: 201 });
+        }
+        if (url.includes("/api/v1/warehouses") && method === "PUT") {
+          return new Response(JSON.stringify(updated), { status: 200 });
+        }
+        if (url.includes("/api/v1/warehouses") && method === "PATCH") {
+          return new Response(JSON.stringify({ ...updated, is_active: false }), {
+            status: 200,
+          });
+        }
+        return new Response(null, { status: 404 });
+      });
 
     const user = userEvent.setup();
     renderWarehouses();
@@ -117,6 +145,6 @@ describe("Warehouse Management page", () => {
       expect(screen.getByText(/has been deactivated/i)).toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /^activate$/i })).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 });

@@ -24,15 +24,31 @@ def test_unauthenticated_warehouse_endpoints_return_401(client: TestClient) -> N
     )
 
 
-def test_regular_user_cannot_manage_warehouses(client: TestClient) -> None:
+def _primary_company_id(test_db_session: Session) -> str:
+    company = test_db_session.scalar(select(Company).limit(1))
+    assert company is not None
+    return str(company.id)
+
+
+def test_regular_user_cannot_manage_warehouses(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     admin_csrf = _login(client)
+    wh = client.post(
+        "/api/v1/warehouses",
+        json={"company_id": company_id, "name": "Seed Hub", "code": "SEED-WH"},
+        headers={"X-CSRF-Token": admin_csrf},
+    ).json()
     create_user = client.post(
         "/api/v1/users",
         json={
             "full_name": "Regular User",
             "email": "regular@northstar-test.com",
             "password": "UserPassword123",
-            "role": "user",
+            "role": "warehouse_staff",
+            "company_id": company_id,
+            "warehouse_ids": [wh["id"]],
         },
         headers={"X-CSRF-Token": admin_csrf},
     )
@@ -40,7 +56,9 @@ def test_regular_user_cannot_manage_warehouses(client: TestClient) -> None:
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": admin_csrf})
 
     user_csrf = _login(client, "regular@northstar-test.com", "UserPassword123")
-    assert client.get("/api/v1/warehouses").status_code == 403
+    listed = client.get("/api/v1/warehouses")
+    assert listed.status_code == 200
+    assert [w["id"] for w in listed.json()] == [wh["id"]]
     assert (
         client.post(
             "/api/v1/warehouses",
@@ -51,13 +69,17 @@ def test_regular_user_cannot_manage_warehouses(client: TestClient) -> None:
     )
 
 
-def test_superadmin_creates_edits_and_toggles_warehouses(client: TestClient) -> None:
+def test_superadmin_creates_edits_and_toggles_warehouses(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
 
     # Create first warehouse with description
     create_1 = client.post(
         "/api/v1/warehouses",
         json={
+            "company_id": company_id,
             "name": "Central Distribution Hub",
             "code": "wh-central-01",
             "address": "450 Industrial Pkwy, Austin, TX",
@@ -75,6 +97,7 @@ def test_superadmin_creates_edits_and_toggles_warehouses(client: TestClient) -> 
     create_2 = client.post(
         "/api/v1/warehouses",
         json={
+            "company_id": company_id,
             "name": "East Coast Depot",
             "code": "WH-EAST-01",
         },
@@ -85,7 +108,7 @@ def test_superadmin_creates_edits_and_toggles_warehouses(client: TestClient) -> 
     # Duplicate code within same company -> 409
     dup = client.post(
         "/api/v1/warehouses",
-        json={"name": "Duplicate Code WH", "code": "WH-CENTRAL-01"},
+        json={"company_id": company_id, "name": "Duplicate Code WH", "code": "WH-CENTRAL-01"},
         headers={"X-CSRF-Token": csrf},
     )
     assert dup.status_code == 409
@@ -138,13 +161,16 @@ def test_superadmin_creates_edits_and_toggles_warehouses(client: TestClient) -> 
     assert len(listed.json()) == 2
 
 
-def test_warehouse_validation_rejects_blank_and_invalid_code(client: TestClient) -> None:
+def test_warehouse_validation_rejects_blank_and_invalid_code(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
 
     assert (
         client.post(
             "/api/v1/warehouses",
-            json={"name": "   ", "code": "WH-01"},
+            json={"company_id": company_id, "name": "   ", "code": "WH-01"},
             headers={"X-CSRF-Token": csrf},
         ).status_code
         == 422
@@ -152,7 +178,7 @@ def test_warehouse_validation_rejects_blank_and_invalid_code(client: TestClient)
     assert (
         client.post(
             "/api/v1/warehouses",
-            json={"name": "Bad Code", "code": "WH 01!"},
+            json={"company_id": company_id, "name": "Bad Code", "code": "WH 01!"},
             headers={"X-CSRF-Token": csrf},
         ).status_code
         == 422
@@ -162,16 +188,25 @@ def test_warehouse_validation_rejects_blank_and_invalid_code(client: TestClient)
 def test_company_isolation_prevents_cross_company_warehouse_access(
     client: TestClient, test_db_session: Session
 ) -> None:
-    other_company = Company(name="Other Logistics", slug="other-logistics", is_active=True)
+    primary_company_id = _primary_company_id(test_db_session)
+    other_company = Company(code="OTHER-LOGISTICS", name="Other Logistics", slug="other-logistics", is_active=True)
     test_db_session.add(other_company)
     test_db_session.flush()
 
+    primary_ca = User(
+        company_id=test_db_session.scalar(select(Company).limit(1)).id,
+        email="ca@northstar-test.com",
+        full_name="Primary Company Admin",
+        password_hash=hash_password("PrimaryAdmin123"),
+        role="company_admin",
+        is_active=True,
+    )
     other_admin = User(
         company_id=other_company.id,
         email="admin@other-logistics.com",
         full_name="Other Admin",
         password_hash=hash_password("OtherAdmin123"),
-        role="superadmin",
+        role="company_admin",
         is_active=True,
     )
     other_wh = Warehouse(
@@ -181,10 +216,17 @@ def test_company_isolation_prevents_cross_company_warehouse_access(
         description="Belongs to another company.",
         is_active=True,
     )
-    test_db_session.add_all([other_admin, other_wh])
+    test_db_session.add_all([primary_ca, other_admin, other_wh])
     test_db_session.commit()
 
-    csrf = _login(client)
+    # Super Admin can list across all companies and filter by company_id
+    super_csrf = _login(client)
+    assert len(client.get("/api/v1/warehouses").json()) == 1
+    assert len(client.get(f"/api/v1/warehouses?company_id={primary_company_id}").json()) == 0
+    client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": super_csrf})
+
+    # Company Admin is strictly isolated to primary company
+    csrf = _login(client, "ca@northstar-test.com", "PrimaryAdmin123")
 
     # Same code is allowed in the authenticated user's own company
     own_wh = client.post(

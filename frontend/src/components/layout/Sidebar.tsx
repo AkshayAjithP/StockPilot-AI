@@ -7,12 +7,19 @@ interface SidebarProps {
   collapsed: boolean;
   mobileOpen: boolean;
   companyName: string;
+  userRole?: string;
   onCloseMobile: () => void;
 }
 
 const SECTIONS: NavItem["section"][] = ["Core", "Operations", "Administration"];
 
-export function Sidebar({ collapsed, mobileOpen, companyName, onCloseMobile }: SidebarProps) {
+export function Sidebar({
+  collapsed,
+  mobileOpen,
+  companyName,
+  userRole,
+  onCloseMobile,
+}: SidebarProps) {
   const sidebarClasses = [
     "sp-sidebar",
     collapsed ? "is-collapsed" : "",
@@ -43,7 +50,14 @@ export function Sidebar({ collapsed, mobileOpen, companyName, onCloseMobile }: S
 
         <nav className="sp-sidebar-nav">
           {SECTIONS.map((section) => {
-            const items = NAV_ITEMS.filter((item) => item.section === section);
+            const items = NAV_ITEMS.filter(
+              (item) =>
+                item.section === section &&
+                (!item.allowedRoles || !userRole || item.allowedRoles.includes(userRole))
+            );
+            if (items.length === 0) {
+              return null;
+            }
             return (
               <div key={section}>
                 {(!collapsed || mobileOpen) && (

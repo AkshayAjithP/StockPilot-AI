@@ -70,7 +70,7 @@ describe("Product Management page", () => {
     renderProducts();
 
     expect(
-      await screen.findByRole("heading", { name: /super admin access required/i })
+      await screen.findByRole("heading", { name: /administrator access required/i })
     ).toBeInTheDocument();
   });
 
@@ -105,6 +105,19 @@ describe("Product Management page", () => {
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/auth/me")) {
         return new Response(JSON.stringify(superAdminAuth), { status: 200 });
+      }
+      if (url.includes("/api/v1/companies")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "22222222-2222-2222-2222-222222222222",
+              name: "Northstar Logistics",
+              code: "NSL",
+              is_active: true,
+            },
+          ]),
+          { status: 200 }
+        );
       }
       if (url.includes("/api/v1/categories")) {
         return new Response(JSON.stringify([activeCategory, inactiveCategory]), { status: 200 });
@@ -196,6 +209,19 @@ describe("Product Management page", () => {
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/auth/me")) {
         return new Response(JSON.stringify(superAdminAuth), { status: 200 });
+      }
+      if (url.includes("/api/v1/companies")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "22222222-2222-2222-2222-222222222222",
+              name: "Northstar Logistics",
+              code: "NSL",
+              is_active: true,
+            },
+          ]),
+          { status: 200 }
+        );
       }
       if (url.includes("/api/v1/categories")) {
         return new Response(JSON.stringify([activeCategory]), { status: 200 });

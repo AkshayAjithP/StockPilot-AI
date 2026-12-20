@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import Settings
 from app.core.security import (
@@ -58,14 +58,16 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
     normalized_email = email.strip().lower()
     stmt = (
         select(User)
-        .options(joinedload(User.company))
+        .options(joinedload(User.company), selectinload(User.warehouse_assignments))
         .where(User.email == normalized_email)
     )
     user = db.execute(stmt).scalar_one_or_none()
     if user is None or not verify_password(password, user.password_hash):
         raise AuthenticationError("Invalid email or password.")
 
-    if not user.is_active or not user.company.is_active:
+    if not user.is_active:
+        raise AuthenticationError("This account is currently disabled. Contact your administrator.")
+    if user.role != UserRole.SUPERADMIN.value and (user.company is None or not user.company.is_active):
         raise AuthenticationError("This account is currently disabled. Contact your administrator.")
 
     if password_needs_rehash(user.password_hash):
@@ -124,7 +126,10 @@ def get_active_session(db: Session, raw_token: str | None) -> AuthenticatedSessi
     token_hash = hash_session_token(raw_token)
     stmt = (
         select(UserSession)
-        .options(joinedload(UserSession.user).joinedload(User.company))
+        .options(
+            joinedload(UserSession.user).joinedload(User.company),
+            joinedload(UserSession.user).selectinload(User.warehouse_assignments),
+        )
         .where(UserSession.token_hash == token_hash)
     )
     session = db.execute(stmt).scalar_one_or_none()
@@ -134,7 +139,11 @@ def get_active_session(db: Session, raw_token: str | None) -> AuthenticatedSessi
         return None
     if _ensure_utc(session.expires_at) <= _utc_now():
         return None
-    if not session.user.is_active or not session.user.company.is_active:
+    if not session.user.is_active:
+        return None
+    if session.user.role != UserRole.SUPERADMIN.value and (
+        session.user.company is None or not session.user.company.is_active
+    ):
         return None
     return AuthenticatedSession(user=session.user, session=session)
 
@@ -220,6 +229,7 @@ def seed_initial_company_and_admin(
     company_created = False
     if company is None:
         company = Company(
+            code=normalized_slug.upper(),
             name=company_name.strip(),
             slug=normalized_slug,
             is_active=True,
@@ -231,17 +241,16 @@ def seed_initial_company_and_admin(
     existing_by_email = db.execute(
         select(User).where(User.email == normalized_email)
     ).scalar_one_or_none()
-    existing_company_admin = db.execute(
+    existing_superadmin = db.execute(
         select(User).where(
-            User.company_id == company.id,
             User.role.in_((UserRole.SUPERADMIN.value, "admin")),
         )
     ).scalars().first()
 
     user_created = False
-    if existing_by_email is None and existing_company_admin is None:
+    if existing_by_email is None and existing_superadmin is None:
         user = User(
-            company_id=company.id,
+            company_id=None,
             email=normalized_email,
             full_name=admin_full_name.strip(),
             password_hash=hash_password(admin_password),

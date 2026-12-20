@@ -1,79 +1,137 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_superadmin, require_superadmin_with_csrf
+from app.api.deps import require_user_manager, require_user_manager_with_csrf
 from app.db.session import get_db
-from app.schemas.users import CreateUserRequest, ManagedUserOut, UpdateUserStatusRequest
+from app.schemas.users import (
+    CreateUserRequest,
+    ManagedUserOut,
+    UpdateUserRequest,
+    UpdateUserStatusRequest,
+    UserManagementMetadataOut,
+)
 from app.services.auth_service import AuthenticatedSession, ConflictError
 from app.services.user_service import (
+    ForbiddenActionError,
     SelfActionForbiddenError,
     UserNotFoundError,
-    create_company_user,
-    list_company_users,
+    ValidationError,
+    create_managed_user,
+    get_manageable_user,
+    get_user_management_metadata,
+    list_manageable_users,
     set_user_active_status,
+    update_managed_user,
 )
 
-router = APIRouter(prefix="/users", tags=["User Management"])
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("/metadata", response_model=UserManagementMetadataOut)
+def get_metadata_endpoint(
+    auth_session: AuthenticatedSession = Depends(require_user_manager),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_user_management_metadata(db, actor=auth_session.user)
+    except ForbiddenActionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
 
 @router.get("", response_model=list[ManagedUserOut])
-def list_users(
-    auth_session: AuthenticatedSession = Depends(require_superadmin),
+def list_users_endpoint(
+    search: str | None = Query(default=None),
+    role: str | None = Query(default=None),
+    company_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    auth_session: AuthenticatedSession = Depends(require_user_manager),
     db: Session = Depends(get_db),
-) -> list[ManagedUserOut]:
-    users = list_company_users(db, auth_session.user.company_id)
-    return [ManagedUserOut.model_validate(u) for u in users]
+):
+    try:
+        return list_manageable_users(
+            db,
+            actor=auth_session.user,
+            search=search,
+            role=role,
+            company_id=company_id,
+            is_active=is_active,
+        )
+    except ForbiddenActionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+
+
+@router.get("/{user_id}", response_model=ManagedUserOut)
+def get_user_endpoint(
+    user_id: uuid.UUID,
+    auth_session: AuthenticatedSession = Depends(require_user_manager),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_manageable_user(db, actor=auth_session.user, user_id=user_id)
+    except UserNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ForbiddenActionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
 
 @router.post("", response_model=ManagedUserOut, status_code=status.HTTP_201_CREATED)
-def create_user(
+def create_user_endpoint(
     payload: CreateUserRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_user_manager_with_csrf),
     db: Session = Depends(get_db),
-) -> ManagedUserOut:
+):
     try:
-        user = create_company_user(
-            db,
-            company_id=auth_session.user.company_id,
-            full_name=payload.full_name,
-            email=str(payload.email),
-            password=payload.password,
-            role=payload.role,
-        )
+        return create_managed_user(db, actor=auth_session.user, payload=payload)
     except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except ForbiddenActionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        )
 
-    return ManagedUserOut.model_validate(user)
+
+@router.put("/{user_id}", response_model=ManagedUserOut)
+def update_user_endpoint(
+    user_id: uuid.UUID,
+    payload: UpdateUserRequest,
+    auth_session: AuthenticatedSession = Depends(require_user_manager_with_csrf),
+    db: Session = Depends(get_db),
+):
+    try:
+        return update_managed_user(
+            db, actor=auth_session.user, user_id=user_id, payload=payload
+        )
+    except UserNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except (SelfActionForbiddenError, ForbiddenActionError) as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        )
 
 
 @router.patch("/{user_id}/status", response_model=ManagedUserOut)
-def update_user_status(
+def update_user_status_endpoint(
     user_id: uuid.UUID,
     payload: UpdateUserStatusRequest,
-    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_user_manager_with_csrf),
     db: Session = Depends(get_db),
-) -> ManagedUserOut:
+):
     try:
-        user = set_user_active_status(
+        return set_user_active_status(
             db,
-            acting_user=auth_session.user,
-            target_user_id=user_id,
+            actor=auth_session.user,
+            user_id=user_id,
             is_active=payload.is_active,
         )
-    except SelfActionForbiddenError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
     except UserNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-
-    return ManagedUserOut.model_validate(user)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except (SelfActionForbiddenError, ForbiddenActionError) as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))

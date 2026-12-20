@@ -73,7 +73,7 @@ export function UserMenu() {
           <div className="sp-user-dropdown-header">
             <div className="sp-user-dropdown-name">{user.full_name}</div>
             <div className="sp-user-dropdown-email">{user.email}</div>
-            <div className="sp-user-dropdown-company">{user.company.name}</div>
+            <div className="sp-user-dropdown-company">{user.company?.name ?? "Platform Administration"}</div>
           </div>
           <button
             type="button"

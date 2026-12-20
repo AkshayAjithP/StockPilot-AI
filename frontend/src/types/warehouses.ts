@@ -1,5 +1,6 @@
 export interface Warehouse {
   id: string;
+  company_id?: string;
   name: string;
   code: string;
   address: string | null;
@@ -10,6 +11,7 @@ export interface Warehouse {
 }
 
 export interface WarehousePayload {
+  company_id?: string;
   name: string;
   code: string;
   address?: string | null;

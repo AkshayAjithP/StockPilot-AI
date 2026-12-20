@@ -76,17 +76,16 @@ def _check_uniqueness(
 
 
 def _get_company_product(
-    db: Session, *, company_id: uuid.UUID, product_id: uuid.UUID
+    db: Session, *, company_id: uuid.UUID | None, product_id: uuid.UUID
 ) -> Product:
     stmt = (
         select(Product)
         .options(joinedload(Product.category))
         .execution_options(populate_existing=True)
-        .where(
-            Product.id == product_id,
-            Product.company_id == company_id,
-        )
+        .where(Product.id == product_id)
     )
+    if company_id is not None:
+        stmt = stmt.where(Product.company_id == company_id)
     product = db.execute(stmt).scalar_one_or_none()
     if product is None:
         raise ProductNotFoundError("Product not found.")
@@ -95,17 +94,15 @@ def _get_company_product(
 
 def list_company_products(
     db: Session,
-    company_id: uuid.UUID,
+    company_id: uuid.UUID | None = None,
     *,
     search: str | None = None,
     category_id: uuid.UUID | None = None,
     is_active: bool | None = None,
 ) -> list[Product]:
-    stmt = (
-        select(Product)
-        .options(joinedload(Product.category))
-        .where(Product.company_id == company_id)
-    )
+    stmt = select(Product).options(joinedload(Product.category))
+    if company_id is not None:
+        stmt = stmt.where(Product.company_id == company_id)
 
     if search and search.strip():
         pattern = f"%{search.strip()}%"
@@ -175,7 +172,7 @@ def create_company_product(
 def update_company_product(
     db: Session,
     *,
-    company_id: uuid.UUID,
+    company_id: uuid.UUID | None,
     product_id: uuid.UUID,
     name: str,
     sku: str,
@@ -192,13 +189,13 @@ def update_company_product(
     category_changed = category_id != product.category_id
     _validate_category_for_company(
         db,
-        company_id=company_id,
+        company_id=product.company_id,
         category_id=category_id,
         require_active=category_changed,
     )
     _check_uniqueness(
         db,
-        company_id=company_id,
+        company_id=product.company_id,
         sku=normalized_sku,
         barcode=barcode,
         exclude_product_id=product.id,
@@ -223,7 +220,7 @@ def update_company_product(
 def set_product_active_status(
     db: Session,
     *,
-    company_id: uuid.UUID,
+    company_id: uuid.UUID | None,
     product_id: uuid.UUID,
     is_active: bool,
 ) -> Product:

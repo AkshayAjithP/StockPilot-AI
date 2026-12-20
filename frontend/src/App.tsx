@@ -5,10 +5,12 @@ import { NAV_ITEMS } from "./config/navigation";
 import { AuthProvider } from "./context/AuthContext";
 import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 import { CategoryManagementPage } from "./pages/CategoryManagementPage";
+import { CompanyManagementPage } from "./pages/CompanyManagementPage";
 import { DashboardOverviewPage } from "./pages/DashboardOverviewPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { ProductManagementPage } from "./pages/ProductManagementPage";
+import { SupplierManagementPage } from "./pages/SupplierManagementPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
 import { WarehouseManagementPage } from "./pages/WarehouseManagementPage";
 
@@ -19,7 +21,9 @@ export function AppRoutes() {
       item.path !== "/dashboard/user-management" &&
       item.path !== "/dashboard/warehouses" &&
       item.path !== "/dashboard/categories" &&
-      item.path !== "/dashboard/products"
+      item.path !== "/dashboard/products" &&
+      item.path !== "/dashboard/suppliers" &&
+      item.path !== "/dashboard/companies"
   );
 
   return (
@@ -30,10 +34,12 @@ export function AppRoutes() {
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<DashboardOverviewPage />} />
           <Route path="account-settings" element={<AccountSettingsPage />} />
+          <Route path="companies" element={<CompanyManagementPage />} />
           <Route path="user-management" element={<UserManagementPage />} />
           <Route path="warehouses" element={<WarehouseManagementPage />} />
           <Route path="categories" element={<CategoryManagementPage />} />
           <Route path="products" element={<ProductManagementPage />} />
+          <Route path="suppliers" element={<SupplierManagementPage />} />
           {placeholderItems.map((item) => (
             <Route
               key={item.id}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,10 +15,12 @@ import {
   updateCategoryRequest,
   updateCategoryStatusRequest,
 } from "../api/categories";
-import { Button } from "../components/ui/Button";
+import { listCompaniesRequest } from "../api/companies";
+import { Button, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import type { Category } from "../types/categories";
+import type { ManagedCompany } from "../types/companies";
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 
@@ -35,8 +37,16 @@ function formatDate(iso: string): string {
 export function CategoryManagementPage() {
   const { user: currentUser } = useAuth();
   const isSuperAdmin = currentUser?.role === "superadmin";
+  const canManageMasterData =
+    isSuperAdmin ||
+    currentUser?.role === "company_admin" ||
+    currentUser?.role === "warehouse_manager" ||
+    currentUser?.role === "warehouse_staff";
+  const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [companies, setCompanies] = useState<ManagedCompany[]>([]);
+  const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -46,15 +56,27 @@ export function CategoryManagementPage() {
   // Create / Edit form state
   const [formMode, setFormMode] = useState<"closed" | "create" | "edit">("closed");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [companyId, setCompanyId] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
-  const [formErrors, setFormErrors] = useState<{ name?: string; code?: string }>({});
+  const [formErrors, setFormErrors] = useState<{
+    companyId?: string;
+    name?: string;
+    code?: string;
+  }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin) return;
+    listCompaniesRequest()
+      .then(setCompanies)
+      .catch(() => {});
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    if (!canManageMasterData) {
       setIsLoading(false);
       return;
     }
@@ -63,7 +85,7 @@ export function CategoryManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listCategoriesRequest()
+    listCategoriesRequest(isSuperAdmin ? companyFilter : undefined)
       .then((data) => {
         if (!active) return;
         setCategories(data);
@@ -83,9 +105,19 @@ export function CategoryManagementPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [canManageMasterData, isSuperAdmin, companyFilter]);
 
-  if (!isSuperAdmin) {
+  const companyNameById = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.name])),
+    [companies]
+  );
+
+  const activeCompanies = useMemo(
+    () => companies.filter((c) => c.is_active),
+    [companies]
+  );
+
+  if (!canManageMasterData) {
     return (
       <div>
         <div className="sp-page-header">
@@ -97,9 +129,9 @@ export function CategoryManagementPage() {
           <div className="sp-placeholder-icon" aria-hidden="true">
             <ShieldAlert size={24} />
           </div>
-          <h2 className="sp-placeholder-title">Super Admin access required</h2>
+          <h2 className="sp-placeholder-title">Administrator access required</h2>
           <p className="sp-placeholder-desc">
-            Only authenticated Super Admins can create, edit, or manage categories.
+            Only authenticated Super Admins or Company Admins can create, edit, or manage categories.
           </p>
         </section>
       </div>
@@ -109,6 +141,7 @@ export function CategoryManagementPage() {
   function closeForm() {
     setFormMode("closed");
     setEditingId(null);
+    setCompanyId("");
     setName("");
     setCode("");
     setDescription("");
@@ -120,6 +153,13 @@ export function CategoryManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingId(null);
+    setCompanyId(
+      isSuperAdmin
+        ? companyFilter !== "all"
+          ? companyFilter
+          : (activeCompanies[0]?.id ?? "")
+        : ""
+    );
     setName("");
     setCode("");
     setDescription("");
@@ -132,6 +172,7 @@ export function CategoryManagementPage() {
     setActionSuccess(null);
     setActionError(null);
     setEditingId(category.id);
+    setCompanyId(category.company_id ?? "");
     setName(category.name);
     setCode(category.code);
     setDescription(category.description ?? "");
@@ -148,8 +189,11 @@ export function CategoryManagementPage() {
 
     const trimmedName = name.trim();
     const normalizedCode = code.trim().toUpperCase();
-    const errors: { name?: string; code?: string } = {};
+    const errors: { companyId?: string; name?: string; code?: string } = {};
 
+    if (isSuperAdmin && formMode === "create" && !companyId) {
+      errors.companyId = "Company is required.";
+    }
     if (!trimmedName) {
       errors.name = "Category name is required.";
     }
@@ -165,6 +209,7 @@ export function CategoryManagementPage() {
     }
 
     const payload = {
+      ...(isSuperAdmin && formMode === "create" ? { company_id: companyId } : {}),
       name: trimmedName,
       code: normalizedCode,
       description: description.trim() || null,
@@ -221,12 +266,18 @@ export function CategoryManagementPage() {
     <div>
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title">Categories</h1>
+          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            <span>Categories</span>
+            {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
+          </h1>
           <p className="sp-page-subtitle">
-            Manage company-wide product categories shared across all warehouses.
+            {canWrite
+              ? "Manage company-wide product categories shared across all warehouses."
+              : "View company product categories (read-only access)."}
           </p>
         </div>
 
+        {canWrite && (
         <Button
           type="button"
           variant={formMode !== "closed" ? "secondary" : "primary"}
@@ -242,6 +293,7 @@ export function CategoryManagementPage() {
             </>
           )}
         </Button>
+        )}
       </div>
 
       <div className="sp-settings-stack">
@@ -259,7 +311,7 @@ export function CategoryManagementPage() {
           </div>
         )}
 
-        {formMode !== "closed" && (
+        {canWrite && formMode !== "closed" && (
           <section className="sp-card" aria-labelledby="category-form-heading">
             <div className="sp-settings-card-header">
               <div className="sp-settings-icon" aria-hidden="true">
@@ -286,6 +338,39 @@ export function CategoryManagementPage() {
               )}
 
               <div className="sp-form-grid">
+                {isSuperAdmin && (
+                  <div className="sp-field">
+                    <label htmlFor="category-company" className="sp-label">
+                      Company <span className="sp-field-required">*</span>
+                    </label>
+                    <select
+                      id="category-company"
+                      value={companyId}
+                      onChange={(e) => {
+                        setCompanyId(e.target.value);
+                        if (formErrors.companyId) {
+                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
+                        }
+                      }}
+                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
+                      disabled={isSaving || formMode === "edit"}
+                    >
+                      <option value="">Select company...</option>
+                      {companies
+                        .filter((c) => c.is_active || c.id === companyId)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                    {formErrors.companyId && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.companyId}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="sp-field">
                   <label htmlFor="category-name" className="sp-label">
                     Category name
@@ -368,6 +453,25 @@ export function CategoryManagementPage() {
         )}
 
         <section className="sp-card sp-table-card" aria-label="Company categories">
+          {isSuperAdmin && (
+            <div className="sp-toolbar">
+              <div className="sp-toolbar-filters">
+                <select
+                  aria-label="Filter by company"
+                  className="sp-input sp-select sp-toolbar-select"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                >
+                  <option value="all">All Companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
           {isLoading ? (
             <div className="sp-table-state" role="status">
               <Spinner size={20} />
@@ -390,11 +494,12 @@ export function CategoryManagementPage() {
                 <thead>
                   <tr>
                     <th>Category</th>
+                    {isSuperAdmin && <th>Company</th>}
                     <th>Code</th>
                     <th>Description</th>
                     <th>Status</th>
                     <th>Created</th>
-                    <th style={{ textAlign: "right" }}>Actions</th>
+                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -403,6 +508,11 @@ export function CategoryManagementPage() {
                     return (
                       <tr key={category.id}>
                         <td className="sp-table-primary">{category.name}</td>
+                        {isSuperAdmin && (
+                          <td className="sp-table-secondary">
+                            {(category.company_id && companyNameById.get(category.company_id)) ?? "—"}
+                          </td>
+                        )}
                         <td>
                           <span className="sp-badge sp-badge-neutral">{category.code}</span>
                         </td>
@@ -419,6 +529,7 @@ export function CategoryManagementPage() {
                           </span>
                         </td>
                         <td className="sp-table-secondary">{formatDate(category.created_at)}</td>
+                        {canWrite && (
                         <td style={{ textAlign: "right" }}>
                           <div className="sp-table-actions">
                             <Button
@@ -445,6 +556,7 @@ export function CategoryManagementPage() {
                             </Button>
                           </div>
                         </td>
+                        )}
                       </tr>
                     );
                   })}

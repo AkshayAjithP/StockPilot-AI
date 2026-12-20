@@ -29,7 +29,8 @@ export function DashboardLayout() {
       <Sidebar
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
-        companyName={user?.company.name ?? "StockPilot AI"}
+        companyName={user?.company?.name ?? "Platform Administration"}
+        userRole={user?.role}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 

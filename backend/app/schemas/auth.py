@@ -60,7 +60,8 @@ class UserOut(BaseModel):
     role: str
     is_active: bool
     last_login_at: datetime | None = None
-    company: CompanyOut
+    company: CompanyOut | None = None
+    assigned_warehouse_ids: list[uuid.UUID] = []
 
 
 class AuthResponse(BaseModel):

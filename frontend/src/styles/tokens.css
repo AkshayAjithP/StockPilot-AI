@@ -7,36 +7,63 @@
   --color-primary-border: #bfdbfe;
   --color-primary-text: #1e40af;
 
-  /* Neutrals */
+  /* Neutrals & Surfaces */
   --color-bg: #f8fafc;
   --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
   --color-surface-muted: #f1f5f9;
+  --color-surface-hover: #f8fafc;
   --color-border: #e2e8f0;
+  --color-border-subtle: #f1f5f9;
   --color-border-strong: #cbd5e1;
 
+  /* Text Hierarchy */
   --color-text: #0f172a;
   --color-text-secondary: #475569;
   --color-text-muted: #64748b;
   --color-text-inverse: #ffffff;
 
-  /* Semantic */
+  /* Semantic: Success */
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-success-text: #166534;
+
+  /* Semantic: Warning */
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+
+  /* Semantic: Danger */
   --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-bg: #fef2f2;
   --color-danger-border: #fecaca;
+  --color-danger-text: #b91c1c;
+
+  /* Semantic: Info */
   --color-info-bg: #f0f9ff;
   --color-info-border: #bae6fd;
   --color-info-text: #0369a1;
 
   /* Typography */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 0.9375rem;
+  --text-sm: 0.84375rem;
+  --text-base: 0.90625rem;
+  --text-md: 0.96875rem;
   --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.625rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.5625rem;
 
-  /* Spacing */
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+
+  /* Spacing Scale */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -45,20 +72,40 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Control & Button Sizing */
+  --control-height-sm: 32px;
+  --control-height-md: 38px;
+  --control-height-lg: 42px;
+  --btn-height-sm: 32px;
+  --btn-height-md: 38px;
+  --btn-height-lg: 42px;
 
   /* Layout */
   --sidebar-width: 260px;
   --topnav-height: 64px;
 
-  /* Radius */
+  /* Radii */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 14px;
   --radius-full: 9999px;
 
   /* Elevation */
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.06);
   --shadow-focus: 0 0 0 3px rgba(29, 78, 216, 0.16);
+  --shadow-focus-danger: 0 0 0 3px rgba(185, 28, 28, 0.16);
+
+  /* Transitions */
+  --transition-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 160ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-index layers */
+  --z-dropdown: 40;
+  --z-modal: 60;
 }

@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
@@ -23,15 +24,31 @@ def test_unauthenticated_category_endpoints_return_401(client: TestClient) -> No
     )
 
 
-def test_regular_user_cannot_manage_categories(client: TestClient) -> None:
+def _primary_company_id(test_db_session: Session) -> str:
+    company = test_db_session.scalar(select(Company).limit(1))
+    assert company is not None
+    return str(company.id)
+
+
+def test_regular_user_cannot_manage_categories(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     admin_csrf = _login(client)
+    wh = client.post(
+        "/api/v1/warehouses",
+        json={"company_id": company_id, "name": "Seed Hub", "code": "SEED-CAT-WH"},
+        headers={"X-CSRF-Token": admin_csrf},
+    ).json()
     create_user = client.post(
         "/api/v1/users",
         json={
             "full_name": "Regular User",
             "email": "regular@northstar-test.com",
             "password": "UserPassword123",
-            "role": "user",
+            "role": "warehouse_staff",
+            "company_id": company_id,
+            "warehouse_ids": [wh["id"]],
         },
         headers={"X-CSRF-Token": admin_csrf},
     )
@@ -39,7 +56,7 @@ def test_regular_user_cannot_manage_categories(client: TestClient) -> None:
     client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": admin_csrf})
 
     user_csrf = _login(client, "regular@northstar-test.com", "UserPassword123")
-    assert client.get("/api/v1/categories").status_code == 403
+    assert client.get("/api/v1/categories").status_code == 200
     assert (
         client.post(
             "/api/v1/categories",
@@ -50,13 +67,17 @@ def test_regular_user_cannot_manage_categories(client: TestClient) -> None:
     )
 
 
-def test_superadmin_creates_edits_and_toggles_categories(client: TestClient) -> None:
+def test_superadmin_creates_edits_and_toggles_categories(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
 
     # Create category (lowercase code normalized to uppercase)
     create_1 = client.post(
         "/api/v1/categories",
         json={
+            "company_id": company_id,
             "name": "Electronics",
             "code": "cat-elec",
             "description": "Consumer and industrial electronic items.",
@@ -72,7 +93,7 @@ def test_superadmin_creates_edits_and_toggles_categories(client: TestClient) -> 
     # Create second category without description
     create_2 = client.post(
         "/api/v1/categories",
-        json={"name": "Packaging", "code": "CAT-PKG"},
+        json={"company_id": company_id, "name": "Packaging", "code": "CAT-PKG"},
         headers={"X-CSRF-Token": csrf},
     )
     assert create_2.status_code == 201
@@ -81,7 +102,7 @@ def test_superadmin_creates_edits_and_toggles_categories(client: TestClient) -> 
     # Duplicate code within same company -> 409
     dup = client.post(
         "/api/v1/categories",
-        json={"name": "Duplicate Elec", "code": "cat-elec"},
+        json={"company_id": company_id, "name": "Duplicate Elec", "code": "cat-elec"},
         headers={"X-CSRF-Token": csrf},
     )
     assert dup.status_code == 409
@@ -132,13 +153,16 @@ def test_superadmin_creates_edits_and_toggles_categories(client: TestClient) -> 
     assert len(listed.json()) == 2
 
 
-def test_category_validation_rejects_blank_and_invalid_code(client: TestClient) -> None:
+def test_category_validation_rejects_blank_and_invalid_code(
+    client: TestClient, test_db_session: Session
+) -> None:
+    company_id = _primary_company_id(test_db_session)
     csrf = _login(client)
 
     assert (
         client.post(
             "/api/v1/categories",
-            json={"name": "   ", "code": "CAT-01"},
+            json={"company_id": company_id, "name": "   ", "code": "CAT-01"},
             headers={"X-CSRF-Token": csrf},
         ).status_code
         == 422
@@ -146,7 +170,7 @@ def test_category_validation_rejects_blank_and_invalid_code(client: TestClient) 
     assert (
         client.post(
             "/api/v1/categories",
-            json={"name": "Bad Code", "code": "CAT 01!"},
+            json={"company_id": company_id, "name": "Bad Code", "code": "CAT 01!"},
             headers={"X-CSRF-Token": csrf},
         ).status_code
         == 422
@@ -156,16 +180,24 @@ def test_category_validation_rejects_blank_and_invalid_code(client: TestClient) 
 def test_company_isolation_prevents_cross_company_category_access(
     client: TestClient, test_db_session: Session
 ) -> None:
-    other_company = Company(name="Other Logistics", slug="other-logistics", is_active=True)
+    other_company = Company(code="OTHER-LOGISTICS", name="Other Logistics", slug="other-logistics", is_active=True)
     test_db_session.add(other_company)
     test_db_session.flush()
 
+    primary_ca = User(
+        company_id=test_db_session.scalar(select(Company).limit(1)).id,
+        email="ca@northstar-test.com",
+        full_name="Primary Company Admin",
+        password_hash=hash_password("PrimaryAdmin123"),
+        role="company_admin",
+        is_active=True,
+    )
     other_admin = User(
         company_id=other_company.id,
         email="admin@other-logistics.com",
         full_name="Other Admin",
         password_hash=hash_password("OtherAdmin123"),
-        role="superadmin",
+        role="company_admin",
         is_active=True,
     )
     other_cat = Category(
@@ -175,10 +207,10 @@ def test_company_isolation_prevents_cross_company_category_access(
         description="Belongs to another company.",
         is_active=True,
     )
-    test_db_session.add_all([other_admin, other_cat])
+    test_db_session.add_all([primary_ca, other_admin, other_cat])
     test_db_session.commit()
 
-    csrf = _login(client)
+    csrf = _login(client, "ca@northstar-test.com", "PrimaryAdmin123")
 
     # Same code is allowed in own company
     own_cat = client.post(

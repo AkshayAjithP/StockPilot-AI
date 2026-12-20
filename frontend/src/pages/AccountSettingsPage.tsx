@@ -126,7 +126,7 @@ export function AccountSettingsPage() {
       <div className="sp-page-header">
         <h1 className="sp-page-title">Account Settings</h1>
         <p className="sp-page-subtitle">
-          Manage your login username and password for {user?.company.name ?? "StockPilot AI"}.
+          Manage your login username and password for {user?.company?.name ?? "StockPilot AI"}.
         </p>
       </div>
 
