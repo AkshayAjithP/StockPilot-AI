@@ -90,6 +90,37 @@ class UpdateCompanyStatusRequest(BaseModel):
     is_active: bool
 
 
+class DeleteCompanyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_name: str = Field(min_length=1, max_length=200)
+
+
+class CompanyDeletionResultOut(BaseModel):
+    deleted_company_id: uuid.UUID
+    deleted_company_code: str
+    deleted_company_name: str
+    audit_id: uuid.UUID
+    result: str
+    deleted_counts: dict[str, int]
+    created_at: datetime
+
+
+class CompanyDeletionAuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    deleted_company_id: uuid.UUID
+    deleted_company_code: str
+    deleted_company_name: str
+    initiated_by_user_id: uuid.UUID
+    initiated_by_email: str
+    result: str
+    deleted_counts: dict[str, int]
+    error_summary: str | None = None
+    created_at: datetime
+
+
 class ManagedCompanyOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

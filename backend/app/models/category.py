@@ -17,6 +17,7 @@ class Category(Base):
     __tablename__ = "categories"
     __table_args__ = (
         UniqueConstraint("company_id", "code", name="uq_categories_company_code"),
+        UniqueConstraint("company_id", "id", name="uq_categories_company_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

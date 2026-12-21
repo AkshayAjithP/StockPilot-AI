@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Category, Product
+from app.models import Category, InventoryBalance, Product, StockLedgerEntry
 from app.services.auth_service import ConflictError
 
 _SKU_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -201,11 +201,40 @@ def update_company_product(
         exclude_product_id=product.id,
     )
 
+    new_uom = unit_of_measure.strip()
+    if new_uom != product.unit_of_measure:
+        has_balance = (
+            db.execute(
+                select(InventoryBalance.id)
+                .where(
+                    InventoryBalance.company_id == product.company_id,
+                    InventoryBalance.product_id == product.id,
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            is not None
+        )
+        has_ledger = (
+            db.execute(
+                select(StockLedgerEntry.id)
+                .where(
+                    StockLedgerEntry.company_id == product.company_id,
+                    StockLedgerEntry.product_id == product.id,
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            is not None
+        )
+        if has_balance or has_ledger:
+            raise ConflictError(
+                "Unit of measure cannot be changed after inventory records or stock movements exist for this product."
+            )
+
     product.name = name.strip()
     product.sku = normalized_sku
     product.category_id = category_id
     product.description = description
-    product.unit_of_measure = unit_of_measure.strip()
+    product.unit_of_measure = new_uom
     product.barcode = barcode
     db.add(product)
     try:

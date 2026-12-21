@@ -180,4 +180,84 @@ describe("Company Management page", () => {
       expect(screen.getByText(/has been deactivated/i)).toBeInTheDocument();
     });
   });
+
+  it("requires exact company name before enabling permanent delete confirmation", async () => {
+    const otherCompany: ManagedCompany = {
+      id: "comp-del-1",
+      code: "DEL-CO",
+      name: "Disposable Org",
+      slug: "del-co",
+      email: null,
+      phone: null,
+      website: null,
+      tax_id: null,
+      address: null,
+      city: null,
+      state: null,
+      postal_code: null,
+      country: null,
+      description: null,
+      is_active: true,
+      created_at: "2026-12-19T10:00:00Z",
+      updated_at: "2026-12-19T10:00:00Z",
+    };
+
+    let currentList: ManagedCompany[] = [otherCompany];
+    let deletedPayload: string | null = null;
+    let deletedCsrf: string | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.includes("/api/v1/auth/me")) {
+        return new Response(JSON.stringify(superAdminAuth), { status: 200 });
+      }
+      if (url.includes("/api/v1/companies") && method === "GET") {
+        return new Response(JSON.stringify(currentList), { status: 200 });
+      }
+      if (url.endsWith(`/api/v1/companies/${otherCompany.id}`) && method === "DELETE") {
+        deletedPayload = String(init?.body ?? "");
+        const h = new Headers(init?.headers);
+        deletedCsrf = h.get("X-CSRF-Token");
+        currentList = [];
+        return new Response(
+          JSON.stringify({
+            deleted_company_id: otherCompany.id,
+            deleted_company_code: otherCompany.code,
+            deleted_company_name: otherCompany.name,
+            audit_id: "audit-1",
+            result: "SUCCESS",
+            deleted_counts: { companies: 1 },
+            created_at: "2026-12-21T00:00:00Z",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const user = userEvent.setup();
+    renderCompanies();
+
+    expect(await screen.findByText("Disposable Org")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^delete$/i }));
+
+    const confirmBtn = await screen.findByRole("button", { name: /permanently delete company/i });
+    expect(confirmBtn).toBeDisabled();
+
+    const confirmInput = screen.getByLabelText(/type.*disposable org.*to confirm/i);
+    await user.type(confirmInput, "Wrong Name");
+    expect(confirmBtn).toBeDisabled();
+
+    await user.clear(confirmInput);
+    await user.type(confirmInput, "Disposable Org");
+    expect(confirmBtn).not.toBeDisabled();
+
+    await user.click(confirmBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/permanently deleted company "disposable org"/i)).toBeInTheDocument();
+    });
+    expect(deletedPayload).toBe(JSON.stringify({ confirmation_name: "Disposable Org" }));
+    expect(deletedCsrf).toBe("test-csrf-token");
+  });
 });

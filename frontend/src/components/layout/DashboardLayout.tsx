@@ -14,7 +14,13 @@ export function DashboardLayout() {
   const currentTitle =
     location.pathname === "/dashboard/account-settings"
       ? "Account Settings"
-      : (NAV_ITEMS.find((item) => item.path === location.pathname)?.label ?? NAV_ITEMS[0].label);
+      : (NAV_ITEMS.find((item) => item.path === location.pathname)?.label ??
+          NAV_ITEMS.find(
+            (item) =>
+              item.path !== "/dashboard" &&
+              location.pathname.startsWith(`${item.path}/`)
+          )?.label ??
+          NAV_ITEMS[0].label);
 
   function handleToggleSidebar() {
     if (window.matchMedia("(max-width: 768px)").matches) {

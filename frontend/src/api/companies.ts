@@ -52,3 +52,24 @@ export function updateCompanyStatusRequest(
     includeCsrf: true,
   });
 }
+
+export interface CompanyDeletionResult {
+  deleted_company_id: string;
+  deleted_company_code: string;
+  deleted_company_name: string;
+  audit_id: string;
+  result: string;
+  deleted_counts: Record<string, number>;
+  created_at: string;
+}
+
+export function deleteCompanyRequest(
+  companyId: string,
+  confirmationName: string
+): Promise<CompanyDeletionResult> {
+  return apiRequest<CompanyDeletionResult>(`/api/v1/companies/${companyId}`, {
+    method: "DELETE",
+    body: JSON.stringify({ confirmation_name: confirmationName }),
+    includeCsrf: true,
+  });
+}

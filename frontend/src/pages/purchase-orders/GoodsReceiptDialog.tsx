@@ -1,0 +1,316 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
+import { postGoodsReceipt } from "../../api/purchaseOrders";
+import type { GoodsReceipt, PurchaseOrderDetail } from "../../types/purchaseOrders";
+import {
+  Alert,
+  Button,
+  ConfirmDialog,
+  Dialog,
+  FormField,
+  Input,
+  Textarea,
+} from "../../components/ui";
+import { formatQty, generateIdempotencyKey } from "../../utils/inventoryFormat";
+
+interface ReceiptDraftLine {
+  po_line_id: string;
+  accepted_qty: string;
+  rejected_qty: string;
+  rejection_reason: string;
+  remarks: string;
+}
+
+interface GoodsReceiptDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  po: PurchaseOrderDetail | null;
+  canOverrideOverReceive: boolean;
+  onPosted: (receipt: GoodsReceipt) => void;
+}
+
+export function GoodsReceiptDialog({
+  isOpen,
+  onClose,
+  po,
+  canOverrideOverReceive,
+  onPosted,
+}: GoodsReceiptDialogProps) {
+  const [draftLines, setDraftLines] = useState<ReceiptDraftLine[]>([]);
+  const [notes, setNotes] = useState("");
+  const [overrideChecked, setOverrideChecked] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
+  const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!isOpen || !po) return;
+    idempotencyKeyRef.current = generateIdempotencyKey();
+    setError(null);
+    setNotes("");
+    setOverrideChecked(false);
+    setOverrideReason("");
+    setShowConfirm(false);
+    setDraftLines(
+      po.lines.map((ln) => ({
+        po_line_id: ln.id,
+        accepted_qty: "0",
+        rejected_qty: "0",
+        rejection_reason: "",
+        remarks: "",
+      }))
+    );
+  }, [isOpen, po]);
+
+  if (!po) return null;
+
+  const updateDraft = (poLineId: string, patch: Partial<ReceiptDraftLine>) => {
+    setDraftLines((prev) =>
+      prev.map((dl) => (dl.po_line_id === poLineId ? { ...dl, ...patch } : dl))
+    );
+  };
+
+  const activeEntries = draftLines.filter((dl) => {
+    const a = Number(dl.accepted_qty || 0);
+    const r = Number(dl.rejected_qty || 0);
+    return a > 0 || r > 0;
+  });
+
+  const hasOverReceive = po.lines.some((ln) => {
+    const dl = draftLines.find((d) => d.po_line_id === ln.id);
+    if (!dl) return false;
+    const total = Number(dl.accepted_qty || 0) + Number(dl.rejected_qty || 0);
+    return total > Number(ln.remaining_qty);
+  });
+
+  const totalAccepted = draftLines.reduce((acc, dl) => acc + (Number(dl.accepted_qty) || 0), 0);
+  const totalRejected = draftLines.reduce((acc, dl) => acc + (Number(dl.rejected_qty) || 0), 0);
+
+  const validateBeforeConfirm = () => {
+    setError(null);
+    if (activeEntries.length === 0) {
+      setError("Enter an accepted or rejected quantity on at least one line.");
+      return;
+    }
+    for (const dl of activeEntries) {
+      const a = Number(dl.accepted_qty || 0);
+      const r = Number(dl.rejected_qty || 0);
+      if (a < 0 || r < 0) {
+        setError("Quantities cannot be negative.");
+        return;
+      }
+      if (r > 0 && !dl.rejection_reason.trim()) {
+        setError("Rejection reason is required for any line with rejected quantity.");
+        return;
+      }
+    }
+    if (hasOverReceive) {
+      if (!canOverrideOverReceive) {
+        setError(
+          "One or more lines exceed the remaining PO quantity. Only Super Admin or Company Admin can override over-receiving."
+        );
+        return;
+      }
+      if (!overrideChecked || !overrideReason.trim()) {
+        setError("Please enable the over-receive override and provide a mandatory reason.");
+        return;
+      }
+    }
+    setShowConfirm(true);
+  };
+
+  const handleConfirmPost = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setIsPosting(true);
+    setError(null);
+    try {
+      const receipt = await postGoodsReceipt(
+        po.id,
+        {
+          notes: notes.trim() || null,
+          over_receive_override: hasOverReceive && overrideChecked,
+          over_receive_reason: hasOverReceive && overrideChecked ? overrideReason.trim() : null,
+          lines: activeEntries.map((dl) => ({
+            purchase_order_line_id: dl.po_line_id,
+            accepted_qty: (dl.accepted_qty || "0").trim(),
+            rejected_qty: (dl.rejected_qty || "0").trim(),
+            rejection_reason: dl.rejection_reason.trim() || null,
+            remarks: dl.remarks.trim() || null,
+          })),
+        },
+        idempotencyKeyRef.current
+      );
+      idempotencyKeyRef.current = generateIdempotencyKey();
+      setShowConfirm(false);
+      onPosted(receipt);
+      onClose();
+    } catch (err) {
+      setShowConfirm(false);
+      setError(err instanceof ApiError ? err.message : "Failed to post goods receipt.");
+    } finally {
+      inFlightRef.current = false;
+      setIsPosting(false);
+    }
+  };
+
+  return (
+    <>
+      <Dialog
+        open={isOpen}
+        onClose={onClose}
+        title={`Receive Goods — ${po.po_number}`}
+        description={`Warehouse: ${po.warehouse.name} (${po.warehouse.code}) · Accepted quantities increase on-hand stock atomically.`}
+        size="lg"
+      >
+        <div className="sp-inventory-stack">
+          {error && <Alert variant="danger">{error}</Alert>}
+
+          <div style={{ overflowX: "auto" }}>
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th className="sp-num-cell">Ordered</th>
+                  <th className="sp-num-cell">Prev Acc.</th>
+                  <th className="sp-num-cell">Prev Rej.</th>
+                  <th className="sp-num-cell">Remaining</th>
+                  <th style={{ width: 105 }}>Accept Now</th>
+                  <th style={{ width: 105 }}>Reject Now</th>
+                  <th style={{ minWidth: 160 }}>Rejection Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {po.lines.map((ln) => {
+                  const dl = draftLines.find((d) => d.po_line_id === ln.id);
+                  if (!dl) return null;
+                  const exceeds =
+                    Number(dl.accepted_qty || 0) + Number(dl.rejected_qty || 0) >
+                    Number(ln.remaining_qty);
+                  return (
+                    <tr key={ln.id}>
+                      <td>
+                        <strong>{ln.product.name}</strong>
+                        <div className="sp-muted sp-mono-code">
+                          {ln.product.sku} · {ln.uom}
+                        </div>
+                      </td>
+                      <td className="sp-num-cell">{formatQty(ln.ordered_qty)}</td>
+                      <td className="sp-num-cell">{formatQty(ln.received_accepted_qty)}</td>
+                      <td className="sp-num-cell">{formatQty(ln.received_rejected_qty)}</td>
+                      <td className="sp-num-cell" style={exceeds ? { color: "var(--color-danger)" } : undefined}>
+                        {formatQty(ln.remaining_qty)}
+                      </td>
+                      <td>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          value={dl.accepted_qty}
+                          onChange={(e) => updateDraft(ln.id, { accepted_qty: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          value={dl.rejected_qty}
+                          onChange={(e) => updateDraft(ln.id, { rejected_qty: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <Input
+                          placeholder={Number(dl.rejected_qty) > 0 ? "Required..." : "Optional"}
+                          value={dl.rejection_reason}
+                          onChange={(e) => updateDraft(ln.id, { rejection_reason: e.target.value })}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {hasOverReceive && canOverrideOverReceive && (
+            <Alert variant="warning">
+              <div className="sp-inventory-stack">
+                <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={overrideChecked}
+                    onChange={(e) => setOverrideChecked(e.target.checked)}
+                  />
+                  <strong>Authorize Over-Receiving Override</strong>
+                </label>
+                {overrideChecked && (
+                  <FormField label="Override Reason" required>
+                    <Textarea
+                      rows={2}
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="Explain why over-receiving is authorized..."
+                    />
+                  </FormField>
+                )}
+              </div>
+            </Alert>
+          )}
+
+          {hasOverReceive && !canOverrideOverReceive && (
+            <Alert variant="danger">
+              Received quantity exceeds remaining PO quantity. Over-receiving requires Super Admin or Company Admin authorization.
+            </Alert>
+          )}
+
+          <FormField label="Receipt Notes">
+            <Textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Delivery challan reference, inspection remarks..."
+            />
+          </FormField>
+
+          <div className="sp-preview-box">
+            <div className="sp-preview-row">
+              <span>Lines to Post</span>
+              <strong>{activeEntries.length}</strong>
+            </div>
+            <div className="sp-preview-row">
+              <span>Total Accepted (adds to On-Hand)</span>
+              <strong className="sp-qty-pos">{totalAccepted}</strong>
+            </div>
+            <div className="sp-preview-row">
+              <span>Total Rejected (does NOT add to On-Hand)</span>
+              <strong className="sp-qty-neg">{totalRejected}</strong>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+            <Button variant="secondary" onClick={onClose} disabled={isPosting}>
+              Cancel
+            </Button>
+            <Button onClick={validateBeforeConfirm} isLoading={isPosting}>
+              Review & Post Receipt
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <ConfirmDialog
+        open={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={handleConfirmPost}
+        title="Confirm Goods Receipt Posting"
+        description={`Post ${activeEntries.length} line(s) for ${po.po_number}? Accepted qty: ${totalAccepted}, Rejected qty: ${totalRejected}. This updates inventory balances and the immutable stock ledger immediately.`}
+        confirmLabel="Post Goods Receipt"
+        isLoading={isPosting}
+      />
+    </>
+  );
+}

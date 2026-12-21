@@ -17,6 +17,7 @@ class Supplier(Base):
     __tablename__ = "suppliers"
     __table_args__ = (
         UniqueConstraint("company_id", "code", name="uq_suppliers_company_code"),
+        UniqueConstraint("company_id", "id", name="uq_suppliers_company_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

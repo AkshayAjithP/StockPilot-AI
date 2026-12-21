@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "http://localhost:8000";
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "http://localhost:8000";
 
 export class ApiError extends Error {
   status: number;
@@ -26,10 +26,11 @@ export function getCsrfToken(): string | null {
 
 interface RequestOptions extends RequestInit {
   includeCsrf?: boolean;
+  idempotencyKey?: string;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { includeCsrf = false, headers, ...rest } = options;
+  const { includeCsrf = false, idempotencyKey, headers, ...rest } = options;
 
   const requestHeaders = new Headers(headers);
   if (rest.body && !requestHeaders.has("Content-Type")) {
@@ -40,6 +41,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (token) {
       requestHeaders.set("X-CSRF-Token", token);
     }
+  }
+  if (idempotencyKey && idempotencyKey.trim()) {
+    requestHeaders.set("Idempotency-Key", idempotencyKey.trim());
   }
 
   let response: Response;

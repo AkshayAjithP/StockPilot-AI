@@ -6,18 +6,25 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_superadmin, require_superadmin_with_csrf
 from app.db.session import get_db
 from app.schemas.companies import (
+    CompanyDeletionAuditOut,
+    CompanyDeletionResultOut,
     CreateCompanyRequest,
+    DeleteCompanyRequest,
     ManagedCompanyOut,
     UpdateCompanyRequest,
     UpdateCompanyStatusRequest,
 )
 from app.services.auth_service import AuthenticatedSession, ConflictError
 from app.services.company_service import (
+    CompanyDeletionError,
+    CompanyDeletionValidationError,
     CompanyNotFoundError,
     SelfCompanyDeactivationError,
     create_company,
+    delete_company_with_cascade,
     get_company_by_id,
     list_companies,
+    list_company_deletion_audits,
     set_company_active_status,
     update_company,
 )
@@ -34,6 +41,16 @@ def list_all_companies(
 ) -> list[ManagedCompanyOut]:
     companies = list_companies(db, search=search, is_active=is_active)
     return [ManagedCompanyOut.model_validate(c) for c in companies]
+
+
+@router.get("/deletion-audits", response_model=list[CompanyDeletionAuditOut])
+def list_deletion_audits(
+    limit: int = Query(default=100, ge=1, le=500),
+    _auth_session: AuthenticatedSession = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+) -> list[CompanyDeletionAuditOut]:
+    audits = list_company_deletion_audits(db, limit=limit)
+    return [CompanyDeletionAuditOut.model_validate(a) for a in audits]
 
 
 @router.get("/{company_id}", response_model=ManagedCompanyOut)
@@ -134,3 +151,35 @@ def update_company_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     return ManagedCompanyOut.model_validate(company)
+
+
+@router.delete("/{company_id}", response_model=CompanyDeletionResultOut)
+def delete_company(
+    company_id: uuid.UUID,
+    payload: DeleteCompanyRequest,
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    db: Session = Depends(get_db),
+) -> CompanyDeletionResultOut:
+    try:
+        audit = delete_company_with_cascade(
+            db,
+            acting_user=auth_session.user,
+            company_id=company_id,
+            confirmation_name=payload.confirmation_name,
+        )
+    except CompanyNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except CompanyDeletionValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except CompanyDeletionError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    return CompanyDeletionResultOut(
+        deleted_company_id=audit.deleted_company_id,
+        deleted_company_code=audit.deleted_company_code,
+        deleted_company_name=audit.deleted_company_name,
+        audit_id=audit.id,
+        result=audit.result,
+        deleted_counts=audit.deleted_counts,
+        created_at=audit.created_at,
+    )

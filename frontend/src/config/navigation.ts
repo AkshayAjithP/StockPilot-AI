@@ -77,6 +77,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Boxes,
     section: "Operations",
     description: "Real-time stock visibility across all warehouse locations.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "purchase-orders",
@@ -85,6 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ShoppingCart,
     section: "Operations",
     description: "Inbound procurement orders, receiving, and supplier fulfillment.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "sales-orders",
@@ -93,6 +95,16 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ShoppingBag,
     section: "Operations",
     description: "Outbound customer orders, picking, packing, and dispatch.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
+  },
+  {
+    id: "customers",
+    label: "Customers",
+    path: "/dashboard/customers",
+    icon: Users,
+    section: "Operations",
+    description: "Manage customers, contacts, and billing/shipping addresses.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "stock-transfers",
@@ -101,6 +113,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ArrowLeftRight,
     section: "Operations",
     description: "Inter-warehouse stock movements and transfer tracking.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "reports",
@@ -108,7 +121,8 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/dashboard/reports",
     icon: BarChart3,
     section: "Operations",
-    description: "Inventory valuation, turnover, and operational reporting.",
+    description: "Inventory, purchasing, sales, transfer, valuation, and operational analytics.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "companies",

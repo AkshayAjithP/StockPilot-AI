@@ -3,7 +3,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
-from app.api.routes import auth, categories, companies, health, products, suppliers, users, warehouses
+from app.api.routes import (
+    auth,
+    categories,
+    companies,
+    customers,
+    goods_issues,
+    health,
+    inventory,
+    products,
+    purchase_orders,
+    reports,
+    sales_orders,
+    stock_transfers,
+    suppliers,
+    users,
+    warehouses,
+)
 from app.core.config import get_settings
 
 
@@ -22,7 +38,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-CSRF-Token"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "Idempotency-Key"],
     )
 
     @app.exception_handler(OperationalError)
@@ -47,6 +63,13 @@ def create_app() -> FastAPI:
     app.include_router(warehouses.router, prefix=settings.api_v1_prefix)
     app.include_router(categories.router, prefix=settings.api_v1_prefix)
     app.include_router(products.router, prefix=settings.api_v1_prefix)
+    app.include_router(inventory.router, prefix=settings.api_v1_prefix)
+    app.include_router(purchase_orders.router, prefix=settings.api_v1_prefix)
+    app.include_router(customers.router, prefix=settings.api_v1_prefix)
+    app.include_router(sales_orders.router, prefix=settings.api_v1_prefix)
+    app.include_router(goods_issues.router, prefix=settings.api_v1_prefix)
+    app.include_router(stock_transfers.router, prefix=settings.api_v1_prefix)
+    app.include_router(reports.router, prefix=settings.api_v1_prefix)
     app.include_router(suppliers.router, prefix=settings.api_v1_prefix)
     app.include_router(companies.router, prefix=settings.api_v1_prefix)
 

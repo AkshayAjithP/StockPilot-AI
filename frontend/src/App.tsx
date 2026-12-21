@@ -6,10 +6,16 @@ import { AuthProvider } from "./context/AuthContext";
 import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 import { CategoryManagementPage } from "./pages/CategoryManagementPage";
 import { CompanyManagementPage } from "./pages/CompanyManagementPage";
+import { CustomerManagementPage } from "./pages/CustomerManagementPage";
 import { DashboardOverviewPage } from "./pages/DashboardOverviewPage";
+import { InventoryManagementPage } from "./pages/InventoryManagementPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { ProductManagementPage } from "./pages/ProductManagementPage";
+import { PurchaseOrderManagementPage } from "./pages/PurchaseOrderManagementPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { SalesOrderManagementPage } from "./pages/SalesOrderManagementPage";
+import { StockTransferManagementPage } from "./pages/StockTransferManagementPage";
 import { SupplierManagementPage } from "./pages/SupplierManagementPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
 import { WarehouseManagementPage } from "./pages/WarehouseManagementPage";
@@ -23,7 +29,13 @@ export function AppRoutes() {
       item.path !== "/dashboard/categories" &&
       item.path !== "/dashboard/products" &&
       item.path !== "/dashboard/suppliers" &&
-      item.path !== "/dashboard/companies"
+      item.path !== "/dashboard/companies" &&
+      item.path !== "/dashboard/inventory" &&
+      item.path !== "/dashboard/purchase-orders" &&
+      item.path !== "/dashboard/sales-orders" &&
+      item.path !== "/dashboard/customers" &&
+      item.path !== "/dashboard/stock-transfers" &&
+      item.path !== "/dashboard/reports"
   );
 
   return (
@@ -40,6 +52,17 @@ export function AppRoutes() {
           <Route path="categories" element={<CategoryManagementPage />} />
           <Route path="products" element={<ProductManagementPage />} />
           <Route path="suppliers" element={<SupplierManagementPage />} />
+          <Route path="inventory" element={<InventoryManagementPage />} />
+          <Route path="inventory/*" element={<InventoryManagementPage />} />
+          <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
+          <Route path="purchase-orders/*" element={<PurchaseOrderManagementPage />} />
+          <Route path="sales-orders" element={<SalesOrderManagementPage />} />
+          <Route path="sales-orders/*" element={<SalesOrderManagementPage />} />
+          <Route path="customers" element={<CustomerManagementPage />} />
+          <Route path="stock-transfers" element={<StockTransferManagementPage />} />
+          <Route path="stock-transfers/*" element={<StockTransferManagementPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="reports/*" element={<ReportsPage />} />
           {placeholderItems.map((item) => (
             <Route
               key={item.id}

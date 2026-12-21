@@ -1,0 +1,160 @@
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models import Customer
+from app.schemas.customers import CustomerCreateIn, CustomerUpdateIn
+
+
+class CustomerError(Exception):
+    def __init__(self, message: str, *, status_code: int = 400) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class CustomerNotFoundError(CustomerError):
+    def __init__(self, message: str = "Customer not found.") -> None:
+        super().__init__(message, status_code=404)
+
+
+class CustomerConflictError(CustomerError):
+    def __init__(self, message: str) -> None:
+        super().__init__(message, status_code=409)
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def list_customers(
+    db: Session,
+    *,
+    company_id: uuid.UUID | None,
+    search: str | None = None,
+    is_active: bool | None = None,
+) -> list[Customer]:
+    stmt = select(Customer)
+    if company_id is not None:
+        stmt = stmt.where(Customer.company_id == company_id)
+    if is_active is not None:
+        stmt = stmt.where(Customer.is_active == is_active)
+    if search and search.strip():
+        pat = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Customer.name.ilike(pat),
+                Customer.code.ilike(pat),
+                Customer.email.ilike(pat),
+                Customer.phone.ilike(pat),
+            )
+        )
+    return list(db.scalars(stmt.order_by(Customer.name.asc(), Customer.code.asc())).all())
+
+
+def get_customer_for_actor(
+    db: Session,
+    *,
+    customer_id: uuid.UUID,
+    company_id: uuid.UUID | None,
+) -> Customer:
+    stmt = select(Customer).where(Customer.id == customer_id)
+    if company_id is not None:
+        stmt = stmt.where(Customer.company_id == company_id)
+    customer = db.scalar(stmt)
+    if customer is None:
+        raise CustomerNotFoundError("Customer not found.")
+    return customer
+
+
+def create_customer(
+    db: Session,
+    *,
+    company_id: uuid.UUID,
+    payload: CustomerCreateIn,
+) -> Customer:
+    existing = db.scalar(
+        select(Customer).where(Customer.company_id == company_id, Customer.code == payload.code)
+    )
+    if existing is not None:
+        raise CustomerConflictError(f"Customer code '{payload.code}' already exists in this company.")
+
+    now = _utc_now()
+    customer = Customer(
+        company_id=company_id,
+        code=payload.code,
+        name=payload.name,
+        contact_person=payload.contact_person,
+        email=payload.email,
+        phone=payload.phone,
+        billing_address=payload.billing_address,
+        shipping_address=payload.shipping_address,
+        tax_id=payload.tax_id,
+        notes=payload.notes,
+        is_active=payload.is_active,
+        created_at=now,
+        updated_at=now,
+    )
+    try:
+        db.add(customer)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise CustomerConflictError(f"Customer code '{payload.code}' already exists in this company.") from exc
+    db.refresh(customer)
+    return customer
+
+
+def update_customer(
+    db: Session,
+    *,
+    customer_id: uuid.UUID,
+    company_id: uuid.UUID | None,
+    payload: CustomerUpdateIn,
+) -> Customer:
+    customer = get_customer_for_actor(db, customer_id=customer_id, company_id=company_id)
+
+    if payload.code is not None and payload.code != customer.code:
+        dup = db.scalar(
+            select(Customer).where(
+                Customer.company_id == customer.company_id,
+                Customer.code == payload.code,
+                Customer.id != customer.id,
+            )
+        )
+        if dup is not None:
+            raise CustomerConflictError(f"Customer code '{payload.code}' already exists in this company.")
+        customer.code = payload.code
+
+    if payload.name is not None:
+        customer.name = payload.name
+    for field in ("contact_person", "email", "phone", "billing_address", "shipping_address", "tax_id", "notes"):
+        if field in payload.model_fields_set:
+            val = getattr(payload, field)
+            setattr(customer, field, val.strip() if isinstance(val, str) and val.strip() else None)
+
+    customer.updated_at = _utc_now()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise CustomerConflictError("Customer code conflict.") from exc
+    db.refresh(customer)
+    return customer
+
+
+def update_customer_status(
+    db: Session,
+    *,
+    customer_id: uuid.UUID,
+    company_id: uuid.UUID | None,
+    is_active: bool,
+) -> Customer:
+    customer = get_customer_for_actor(db, customer_id=customer_id, company_id=company_id)
+    customer.is_active = is_active
+    customer.updated_at = _utc_now()
+    db.commit()
+    db.refresh(customer)
+    return customer

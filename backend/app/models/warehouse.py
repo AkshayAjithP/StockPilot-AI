@@ -15,6 +15,7 @@ class Warehouse(Base):
     __tablename__ = "warehouses"
     __table_args__ = (
         UniqueConstraint("company_id", "code", name="uq_warehouses_company_code"),
+        UniqueConstraint("company_id", "id", name="uq_warehouses_company_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

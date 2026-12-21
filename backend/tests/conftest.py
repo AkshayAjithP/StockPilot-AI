@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -24,6 +24,13 @@ def test_db_session(tmp_path: Path) -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         future=True,
     )
+
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
@@ -40,7 +47,10 @@ def test_db_session(tmp_path: Path) -> Generator[Session, None, None]:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(bind=engine)
+        with engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            Base.metadata.drop_all(bind=conn)
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
         engine.dispose()
 
 
@@ -51,6 +61,7 @@ def test_settings() -> Settings:
         database_url="sqlite:///:memory:",
         cookie_secure=False,
         cookie_samesite="lax",
+        _env_file=None,
     )
 
 

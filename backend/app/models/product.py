@@ -18,6 +18,7 @@ class Product(Base):
     __table_args__ = (
         UniqueConstraint("company_id", "sku", name="uq_products_company_sku"),
         UniqueConstraint("company_id", "barcode", name="uq_products_company_barcode"),
+        UniqueConstraint("company_id", "id", name="uq_products_company_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

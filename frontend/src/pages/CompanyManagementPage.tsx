@@ -8,17 +8,20 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  Trash2,
   X,
 } from "lucide-react";
 import { ApiError } from "../api/client";
 import {
   createCompanyRequest,
+  deleteCompanyRequest,
   getCompanyDetailsRequest,
   listCompaniesRequest,
   updateCompanyRequest,
   updateCompanyStatusRequest,
 } from "../api/companies";
 import { Button } from "../components/ui/Button";
+import { Dialog } from "../components/ui/Overlay";
 import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import type { ManagedCompany } from "../types/companies";
@@ -55,6 +58,12 @@ export function CompanyManagementPage() {
   // Details view
   const [selectedCompany, setSelectedCompany] = useState<ManagedCompany | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+
+  // Permanent deletion confirmation dialog
+  const [deleteTarget, setDeleteTarget] = useState<ManagedCompany | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Create / Edit form
   const [formMode, setFormMode] = useState<"closed" | "create" | "edit">("closed");
@@ -328,6 +337,52 @@ export function CompanyManagementPage() {
       }
     } finally {
       setPendingCompanyId(null);
+    }
+  }
+
+  function openDeleteDialog(company: ManagedCompany) {
+    setActionError(null);
+    setActionSuccess(null);
+    setDeleteError(null);
+    setDeleteConfirmName("");
+    setDeleteTarget(company);
+  }
+
+  function closeDeleteDialog() {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setDeleteConfirmName("");
+    setDeleteError(null);
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleteConfirmName !== deleteTarget.name) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const result = await deleteCompanyRequest(deleteTarget.id, deleteConfirmName);
+      await loadCompanies();
+      if (selectedCompany?.id === deleteTarget.id) {
+        setSelectedCompany(null);
+      }
+      if (editingId === deleteTarget.id) {
+        closeForm();
+      }
+      setDeleteTarget(null);
+      setDeleteConfirmName("");
+      setActionSuccess(
+        `Permanently deleted company "${result.deleted_company_name}" (${result.deleted_company_code}) and all associated records.`
+      );
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        setDeleteError(err.message);
+      } else {
+        setDeleteError("Unable to delete company. No data was modified.");
+      }
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -763,6 +818,20 @@ export function CompanyManagementPage() {
                       </Button>
                       <Button
                         type="button"
+                        variant="danger"
+                        className="sp-btn-sm"
+                        onClick={() => openDeleteDialog(selectedCompany)}
+                        disabled={selectedCompany.id === currentUser?.company?.id}
+                        title={
+                          selectedCompany.id === currentUser?.company?.id
+                            ? "You cannot delete your currently active company"
+                            : "Permanently delete company"
+                        }
+                      >
+                        <Trash2 size={13} aria-hidden="true" /> Delete
+                      </Button>
+                      <Button
+                        type="button"
                         variant="secondary"
                         className="sp-btn-sm"
                         onClick={() => setSelectedCompany(null)}
@@ -954,6 +1023,20 @@ export function CompanyManagementPage() {
                                   ? "Deactivate"
                                   : "Activate"}
                             </Button>
+                            <Button
+                              type="button"
+                              variant="danger"
+                              className="sp-btn-sm"
+                              onClick={() => openDeleteDialog(company)}
+                              disabled={isBusy || isCurrent}
+                              title={
+                                isCurrent
+                                  ? "You cannot delete your currently active company"
+                                  : "Permanently delete company"
+                              }
+                            >
+                              <Trash2 size={13} aria-hidden="true" /> Delete
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -965,6 +1048,76 @@ export function CompanyManagementPage() {
           )}
         </section>
       </div>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={closeDeleteDialog}
+        title="Permanently Delete Company"
+        description={
+          deleteTarget
+            ? `This action cannot be undone. All data belonging to ${deleteTarget.name} (${deleteTarget.code}) will be permanently removed.`
+            : undefined
+        }
+        footer={
+          <div style={{ display: "flex", gap: "var(--space-2)", justifyContent: "flex-end" }}>
+            <Button type="button" variant="secondary" onClick={closeDeleteDialog} disabled={isDeleting}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => void handleConfirmDelete()}
+              disabled={!deleteTarget || deleteConfirmName !== deleteTarget.name || isDeleting}
+              isLoading={isDeleting}
+            >
+              {isDeleting ? "Deleting…" : "Permanently Delete Company"}
+            </Button>
+          </div>
+        }
+      >
+        {deleteTarget && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+            <div className="sp-alert sp-alert-danger" role="alert">
+              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+              <div>
+                <strong>Permanent Deletion Warning:</strong> Deleting{" "}
+                <strong>{deleteTarget.name}</strong> ({deleteTarget.code}, ID:{" "}
+                <code>{deleteTarget.id}</code>) will permanently delete:
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  <li>All Company Admin, Warehouse Manager, and Warehouse Staff accounts and sessions</li>
+                  <li>All warehouses, products, categories, suppliers, and customers</li>
+                  <li>All inventory balances, immutable stock ledger entries, and adjustments</li>
+                  <li>All purchase orders, goods receipts, sales orders, and goods issues</li>
+                  <li>All stock transfers, dispatches, receipts, history, and numbering sequences</li>
+                </ul>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="sp-alert sp-alert-danger" role="alert">
+                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="sp-field">
+              <label htmlFor="delete-company-confirm" className="sp-label">
+                Type <strong>{deleteTarget.name}</strong> to confirm permanent deletion
+              </label>
+              <input
+                id="delete-company-confirm"
+                type="text"
+                autoComplete="off"
+                className="sp-input"
+                value={deleteConfirmName}
+                onChange={(e) => setDeleteConfirmName(e.target.value)}
+                placeholder={deleteTarget.name}
+                disabled={isDeleting}
+              />
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

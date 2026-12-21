@@ -7,7 +7,7 @@ export interface DialogProps {
   onClose: () => void;
   title: string;
   description?: string;
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -45,7 +45,13 @@ export function Dialog({
       }}
     >
       <div
-        className={["sp-dialog", size === "lg" ? "sp-dialog-lg" : ""].filter(Boolean).join(" ")}
+        className={[
+          "sp-dialog",
+          size === "lg" ? "sp-dialog-lg" : "",
+          size === "xl" ? "sp-dialog-xl" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="sp-dialog-title"
@@ -61,7 +67,7 @@ export function Dialog({
             <X size={16} />
           </IconButton>
         </div>
-        <div>{children}</div>
+        <div className={size === "xl" ? "sp-dialog-body" : undefined}>{children}</div>
         {footer && <div className="sp-dialog-footer">{footer}</div>}
       </div>
     </div>

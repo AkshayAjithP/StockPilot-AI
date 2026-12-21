@@ -48,5 +48,12 @@ export {
   type DialogProps,
   type DropdownMenuProps,
 } from "./Overlay";
+export {
+  SearchableSelect,
+  type SearchableSelectOption,
+  type SearchableSelectProps,
+} from "./SearchableSelect";
 export { Spinner } from "./Spinner";
+export { StatCard, type StatCardProps } from "./StatCard";
+export { Tabs, type TabItem, type TabsProps } from "./Tabs";
 export { UnitSelector } from "./UnitSelector";

@@ -185,13 +185,13 @@ def test_superadmin_creates_lists_views_edits_and_toggles_companies(
     assert react.status_code == 200
     assert react.json()["is_active"] is True
 
-    # No DELETE endpoint exists -> 405
+    # DELETE without required confirmation_name payload is rejected -> 422
     assert (
         client.delete(
             f"/api/v1/companies/{c1['id']}",
             headers={"X-CSRF-Token": csrf},
         ).status_code
-        == 405
+        == 422
     )
 
 

@@ -1,12 +1,51 @@
+import logging
 import secrets
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, select, update
+logger = logging.getLogger(__name__)
+
+from sqlalchemy import delete, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Company, User, UserSession
+from app.models import (
+    Category,
+    Company,
+    CompanyDeletionAudit,
+    Customer,
+    GoodsIssue,
+    GoodsIssueLine,
+    GoodsReceipt,
+    GoodsReceiptLine,
+    InventoryBalance,
+    Product,
+    PurchaseOrder,
+    PurchaseOrderHistory,
+    PurchaseOrderLine,
+    PurchaseOrderSequence,
+    SalesOrder,
+    SalesOrderHistory,
+    SalesOrderLine,
+    SalesOrderSequence,
+    StockAdjustment,
+    StockAdjustmentLine,
+    StockLedgerEntry,
+    StockTransfer,
+    StockTransferDispatch,
+    StockTransferDispatchLine,
+    StockTransferHistory,
+    StockTransferLine,
+    StockTransferReceipt,
+    StockTransferReceiptLine,
+    StockTransferSequence,
+    Supplier,
+    User,
+    UserRole,
+    UserSession,
+    UserWarehouseAssignment,
+    Warehouse,
+)
 from app.services.auth_service import ConflictError
 
 
@@ -16,6 +55,18 @@ class CompanyNotFoundError(Exception):
 
 class SelfCompanyDeactivationError(Exception):
     """Raised when a Super Admin attempts to deactivate their own signed-in company."""
+
+
+class CompanyDeletionValidationError(Exception):
+    """Raised when company deletion confirmation or safety preconditions fail."""
+
+    def __init__(self, message: str, *, status_code: int = 422) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class CompanyDeletionError(Exception):
+    """Raised when an atomic company deletion fails and has been rolled back."""
 
 
 def list_companies(
@@ -207,3 +258,318 @@ def set_company_active_status(
     db.commit()
     db.refresh(company)
     return company
+
+
+def list_company_deletion_audits(
+    db: Session,
+    *,
+    limit: int = 100,
+) -> list[CompanyDeletionAudit]:
+    stmt = (
+        select(CompanyDeletionAudit)
+        .order_by(CompanyDeletionAudit.created_at.desc())
+        .limit(max(1, min(limit, 500)))
+    )
+    return list(db.execute(stmt).scalars().all())
+
+
+def _is_postgres(db: Session) -> bool:
+    bind = db.get_bind()
+    return bind is not None and bind.dialect.name == "postgresql"
+
+
+def _delete_self_referential_by_company(
+    db: Session,
+    model,
+    parent_col,
+    company_id: uuid.UUID,
+) -> int:
+    """Delete rows with a self-referencing FK from leaves up without UPDATEing rows."""
+    total_deleted = 0
+    while True:
+        referenced_ids = (
+            select(parent_col)
+            .where(model.company_id == company_id, parent_col.is_not(None))
+        )
+        leaf_stmt = (
+            delete(model)
+            .where(
+                model.company_id == company_id,
+                ~model.id.in_(referenced_ids),
+            )
+        )
+        res = db.execute(leaf_stmt)
+        deleted_now = int(res.rowcount or 0)
+        total_deleted += deleted_now
+        if deleted_now == 0:
+            break
+    return total_deleted
+
+
+def delete_company_with_cascade(
+    db: Session,
+    *,
+    acting_user: User,
+    company_id: uuid.UUID,
+    confirmation_name: str,
+) -> CompanyDeletionAudit:
+    """Permanently delete a company and all company-owned data in a single atomic transaction.
+
+    Preserves:
+    - All Super Admin accounts (aborts if any Super Admin references this company).
+    - All other companies and their records.
+    - Normal stock_ledger immutability trigger (uses transaction-local SET LOCAL guard
+      scoped strictly to this single company_id).
+    - A platform-level CompanyDeletionAudit record surviving the deletion.
+    """
+    if acting_user.company_id == company_id:
+        raise CompanyDeletionValidationError(
+            "You cannot delete the company associated with your active account.",
+            status_code=400,
+        )
+
+    stmt = select(Company).where(Company.id == company_id)
+    if _is_postgres(db):
+        stmt = stmt.with_for_update()
+    company = db.execute(stmt).scalar_one_or_none()
+    if company is None:
+        raise CompanyNotFoundError("Company not found.")
+
+    if confirmation_name != company.name:
+        raise CompanyDeletionValidationError(
+            "Confirmation name does not match the exact company name.",
+            status_code=422,
+        )
+
+    # Critical safety guard: never delete a company referenced by any Super Admin account.
+    sa_dep = db.scalar(
+        select(User.id).where(
+            User.company_id == company_id,
+            User.role == UserRole.SUPERADMIN.value,
+        )
+    )
+    if sa_dep is not None:
+        raise CompanyDeletionValidationError(
+            "Cannot delete this company because a Super Admin account references it.",
+            status_code=409,
+        )
+
+    deleted_company_id = company.id
+    deleted_company_code = company.code
+    deleted_company_name = company.name
+    now = datetime.now(timezone.utc)
+    counts: dict[str, int] = {}
+
+    try:
+        user_ids = list(
+            db.scalars(
+                select(User.id).where(
+                    User.company_id == deleted_company_id,
+                    User.role != UserRole.SUPERADMIN.value,
+                )
+            ).all()
+        )
+        warehouse_ids = list(
+            db.scalars(
+                select(Warehouse.id).where(Warehouse.company_id == deleted_company_id)
+            ).all()
+        )
+
+        # Cross-company guard: abort if another company's user is assigned to one of this company's warehouses
+        if warehouse_ids:
+            foreign_assignment = db.scalar(
+                select(UserWarehouseAssignment.id)
+                .join(User, User.id == UserWarehouseAssignment.user_id)
+                .where(
+                    UserWarehouseAssignment.warehouse_id.in_(warehouse_ids),
+                    or_(User.company_id.is_(None), User.company_id != deleted_company_id),
+                )
+            )
+            if foreign_assignment is not None:
+                raise CompanyDeletionValidationError(
+                    "Cannot delete company due to cross-company warehouse assignment references.",
+                    status_code=409,
+                )
+
+        # 1. Authentication sessions for deleted users (guarantees immediate invalidation)
+        if user_ids:
+            counts["sessions"] = int(
+                db.execute(delete(UserSession).where(UserSession.user_id.in_(user_ids))).rowcount or 0
+            )
+        else:
+            counts["sessions"] = 0
+
+        # 2. User-warehouse assignments
+        assign_conds = []
+        if user_ids:
+            assign_conds.append(UserWarehouseAssignment.user_id.in_(user_ids))
+        if warehouse_ids:
+            assign_conds.append(UserWarehouseAssignment.warehouse_id.in_(warehouse_ids))
+        if assign_conds:
+            counts["user_warehouse_assignments"] = int(
+                db.execute(delete(UserWarehouseAssignment).where(or_(*assign_conds))).rowcount or 0
+            )
+        else:
+            counts["user_warehouse_assignments"] = 0
+
+        # 3. Transfers (children -> parent)
+        for model in (
+            StockTransferReceiptLine,
+            StockTransferDispatchLine,
+            StockTransferReceipt,
+            StockTransferDispatch,
+            StockTransferHistory,
+            StockTransferLine,
+            StockTransfer,
+            StockTransferSequence,
+        ):
+            counts[model.__tablename__] = int(
+                db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
+            )
+
+        # 4. Sales Orders & Goods Issues (children -> parent)
+        for model in (
+            GoodsIssueLine,
+            GoodsIssue,
+            SalesOrderHistory,
+            SalesOrderLine,
+            SalesOrder,
+            SalesOrderSequence,
+        ):
+            counts[model.__tablename__] = int(
+                db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
+            )
+
+        # 5. Purchase Orders & Goods Receipts (children -> parent)
+        for model in (
+            GoodsReceiptLine,
+            GoodsReceipt,
+            PurchaseOrderHistory,
+            PurchaseOrderLine,
+            PurchaseOrder,
+            PurchaseOrderSequence,
+        ):
+            counts[model.__tablename__] = int(
+                db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
+            )
+
+        # 6. Inventory Adjustments (self-FK handled leaf-first)
+        counts["stock_adjustment_lines"] = int(
+            db.execute(
+                delete(StockAdjustmentLine).where(StockAdjustmentLine.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+        counts["stock_adjustments"] = _delete_self_referential_by_company(
+            db, StockAdjustment, StockAdjustment.reversal_of_adjustment_id, deleted_company_id
+        )
+
+        # 7. Immutable Stock Ledger (explicit transaction-local company-scoped DELETE guard)
+        if _is_postgres(db):
+            db.execute(text("SELECT set_config('stockpilot.allow_company_ledger_delete', 'true', true)"))
+            db.execute(
+                text("SELECT set_config('stockpilot.deleting_company_id', :cid, true)"),
+                {"cid": str(deleted_company_id)},
+            )
+        counts["stock_ledger"] = _delete_self_referential_by_company(
+            db, StockLedgerEntry, StockLedgerEntry.reversed_entry_id, deleted_company_id
+        )
+
+        # 8. Inventory Balances
+        counts["inventory_balances"] = int(
+            db.execute(
+                delete(InventoryBalance).where(InventoryBalance.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+
+        # 9. Master data (children -> parent)
+        for model in (Product, Category, Supplier, Customer, Warehouse):
+            counts[model.__tablename__] = int(
+                db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
+            )
+
+        # 10. Non-Super Admin users belonging to this company
+        counts["users"] = int(
+            db.execute(
+                delete(User).where(
+                    User.company_id == deleted_company_id,
+                    User.role != UserRole.SUPERADMIN.value,
+                )
+            ).rowcount
+            or 0
+        )
+
+        # 11. Company record itself
+        counts["companies"] = int(
+            db.execute(delete(Company).where(Company.id == deleted_company_id)).rowcount or 0
+        )
+
+        # 12. Platform-level survival audit record (same atomic tx)
+        audit = CompanyDeletionAudit(
+            deleted_company_id=deleted_company_id,
+            deleted_company_code=deleted_company_code,
+            deleted_company_name=deleted_company_name,
+            initiated_by_user_id=acting_user.id,
+            initiated_by_email=acting_user.email,
+            result="SUCCESS",
+            deleted_counts=counts,
+            error_summary=None,
+            created_at=now,
+        )
+        db.add(audit)
+        db.commit()
+        db.refresh(audit)
+        return audit
+
+    except CompanyDeletionValidationError:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        orig = getattr(exc, "orig", None)
+        diag = getattr(orig, "diag", None)
+        sqlstate = getattr(orig, "sqlstate", None) or getattr(diag, "sqlstate", None)
+        constraint_name = getattr(diag, "constraint_name", None)
+        table_name = getattr(diag, "table_name", None)
+        column_name = getattr(diag, "column_name", None)
+        logger.exception(
+            "Company deletion failed and was rolled back "
+            "(company_id=%s, exc_type=%s, sqlstate=%s, constraint=%s, table=%s, column=%s)",
+            deleted_company_id,
+            type(exc).__name__,
+            sqlstate,
+            constraint_name,
+            table_name,
+            column_name,
+        )
+        try:
+            fail_audit = CompanyDeletionAudit(
+                deleted_company_id=deleted_company_id,
+                deleted_company_code=deleted_company_code,
+                deleted_company_name=deleted_company_name,
+                initiated_by_user_id=acting_user.id,
+                initiated_by_email=acting_user.email,
+                result="FAILED",
+                deleted_counts={},
+                error_summary=(
+                    f"Company deletion rolled back ({type(exc).__name__}"
+                    + (f", sqlstate={sqlstate}" if sqlstate else "")
+                    + (f", constraint={constraint_name}" if constraint_name else "")
+                    + (f", table={table_name}" if table_name else "")
+                    + ")."
+                ),
+                created_at=datetime.now(timezone.utc),
+            )
+            db.add(fail_audit)
+            db.commit()
+        except Exception as audit_exc:
+            db.rollback()
+            logger.exception(
+                "Failed to record FAILED company deletion audit row (company_id=%s, exc_type=%s)",
+                deleted_company_id,
+                type(audit_exc).__name__,
+            )
+        raise CompanyDeletionError(
+            "Unable to delete company due to dependent constraints. No data was modified."
+        )
