@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Boxes,
+  ClipboardCheck,
+  ClipboardList,
   History,
   LayoutGrid,
   Plus,
+  RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
 } from "lucide-react";
@@ -27,6 +30,7 @@ import {
   type TabItem,
 } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
+import { useWarehouseContext } from "../context/WarehouseContext";
 import type { Category } from "../types/categories";
 import type { ManagedCompany } from "../types/companies";
 import type {
@@ -39,6 +43,9 @@ import type {
 } from "../types/inventory";
 import type { Product } from "../types/products";
 import type { Warehouse } from "../types/warehouses";
+import { DocumentReversalsTab } from "../components/reversals/DocumentReversalsTab";
+import { AdjustmentApprovalsTab } from "./inventory/AdjustmentApprovalsTab";
+import { CycleCountingTab } from "./inventory/CycleCountingTab";
 import { InventoryDetailDialog } from "./inventory/InventoryDetailDialog";
 import { InventoryListingTab } from "./inventory/InventoryListingTab";
 import { InventoryOverviewTab } from "./inventory/InventoryOverviewTab";
@@ -46,7 +53,7 @@ import { OpeningStockDialog } from "./inventory/OpeningStockDialog";
 import { StockAdjustmentDialog } from "./inventory/StockAdjustmentDialog";
 import { StockLedgerTab } from "./inventory/StockLedgerTab";
 
-type InventoryTabId = "overview" | "listing" | "ledger";
+type InventoryTabId = "overview" | "listing" | "ledger" | "approvals" | "cycle-counts" | "reversals";
 
 const INVENTORY_READ_ROLES = new Set([
   "superadmin",
@@ -59,6 +66,10 @@ const DEFAULT_PAGE_SIZE = 20;
 
 export function InventoryManagementPage() {
   const { user: currentUser } = useAuth();
+  const {
+    selectedCompanyId: globalCompanyId,
+    selectedWarehouseId: globalWarehouseId,
+  } = useWarehouseContext();
   const role = currentUser?.role ?? "";
 
   const isSuperAdmin = role === "superadmin";
@@ -86,6 +97,21 @@ export function InventoryManagementPage() {
   const [overviewCompanyFilter, setOverviewCompanyFilter] = useState("all");
   const [overviewWarehouseFilter, setOverviewWarehouseFilter] = useState("all");
   const [summary, setSummary] = useState<InventorySummary | null>(null);
+
+  useEffect(() => {
+    const nextWh = globalWarehouseId || "all";
+    setOverviewWarehouseFilter(nextWh);
+    setListingFilters((prev) => ({ ...prev, warehouse_id: nextWh, page: 1 }));
+    setLedgerFilters((prev) => ({ ...prev, warehouse_id: nextWh, page: 1 }));
+  }, [globalWarehouseId]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    const nextCo = globalCompanyId || "all";
+    setOverviewCompanyFilter(nextCo);
+    setListingFilters((prev) => ({ ...prev, company_id: nextCo, page: 1 }));
+    setLedgerFilters((prev) => ({ ...prev, company_id: nextCo, page: 1 }));
+  }, [isSuperAdmin, globalCompanyId]);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
 
@@ -307,6 +333,9 @@ export function InventoryManagementPage() {
       badge: listingData ? listingData.total : undefined,
     },
     { id: "ledger", label: "Stock Ledger", icon: <History size={15} /> },
+    { id: "approvals", label: "Adjustment Approvals", icon: <ClipboardCheck size={15} /> },
+    { id: "cycle-counts", label: "Cycle Counting", icon: <ClipboardList size={15} /> },
+    { id: "reversals", label: "GRN/GI Reversals", icon: <RotateCcw size={15} /> },
   ];
 
   if (!canRead) {
@@ -463,6 +492,26 @@ export function InventoryManagementPage() {
           products={products}
           onReversed={handleMutationSuccess}
         />
+      )}
+
+      {activeTab === "approvals" && (
+        <AdjustmentApprovalsTab
+          warehouses={scopedWarehouses}
+          products={products}
+          onInventoryChanged={() => setRefreshTick((tick) => tick + 1)}
+        />
+      )}
+
+      {activeTab === "cycle-counts" && (
+        <CycleCountingTab
+          warehouses={scopedWarehouses}
+          products={products}
+          onInventoryChanged={() => setRefreshTick((tick) => tick + 1)}
+        />
+      )}
+
+      {activeTab === "reversals" && (
+        <DocumentReversalsTab warehouses={scopedWarehouses} />
       )}
 
       <InventoryDetailDialog

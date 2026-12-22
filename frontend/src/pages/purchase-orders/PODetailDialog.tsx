@@ -278,7 +278,7 @@ export function PODetailDialog({
           </div>
 
           {(po.notes || po.terms) && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-3)" }}>
+            <div className="sp-form-grid">
               {po.notes && (
                 <div className="sp-card" style={{ padding: "var(--space-3)" }}>
                   <strong>Notes</strong>

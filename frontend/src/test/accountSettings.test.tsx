@@ -41,10 +41,19 @@ describe("Account Settings page", () => {
         email: "superadmin@northstar-logistics.com",
       },
     };
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockAuthUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updatedUser), { status: 200 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me/username")) {
+        return Promise.resolve(new Response(JSON.stringify(updatedUser), { status: 200 }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify(mockAuthUser), { status: 200 }));
+      }
+      if (url.includes("/api/v1/reports/overview")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Skipped" }), { status: 503 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+    });
     const user = userEvent.setup();
 
     renderWithRouter("/dashboard");
@@ -61,13 +70,22 @@ describe("Account Settings page", () => {
 
     expect(await screen.findByText(/username updated successfully/i)).toBeInTheDocument();
     expect(screen.getByText("superadmin@northstar-logistics.com")).toBeInTheDocument();
-    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v1/auth/me/username");
+    expect(
+      fetchMock.mock.calls.some((call) => String(call[0]).includes("/api/v1/auth/me/username"))
+    ).toBe(true);
   });
 
   it("validates blank and mismatched password fields on the frontend", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockAuthUser), { status: 200 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/sessions")) {
+        return Promise.resolve(new Response(JSON.stringify({ sessions: [], total: 0 }), { status: 200 }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify(mockAuthUser), { status: 200 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
     const user = userEvent.setup();
 
     renderWithRouter("/dashboard/account-settings");
@@ -86,20 +104,32 @@ describe("Account Settings page", () => {
     expect(
       screen.getByText(/new password and confirmation password do not match/i)
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      fetchMock.mock.calls.some((call) => String(call[0]).includes("/api/v1/auth/change-password"))
+    ).toBe(false);
   });
 
   it("changes password and redirects to login with a re-authentication notice", async () => {
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockAuthUser), { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            message: "Password updated successfully. All active sessions have been revoked. Please sign in again.",
-          }),
-          { status: 200 }
-        )
-      );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/change-password")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              message: "Password updated successfully. All active sessions have been revoked. Please sign in again.",
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/auth/sessions")) {
+        return Promise.resolve(new Response(JSON.stringify({ sessions: [], total: 0 }), { status: 200 }));
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify(mockAuthUser), { status: 200 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
     const user = userEvent.setup();
 
     renderWithRouter("/dashboard/account-settings");

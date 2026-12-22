@@ -14,6 +14,7 @@ from app.schemas.companies import (
     UpdateCompanyRequest,
     UpdateCompanyStatusRequest,
 )
+from app.services.audit_service import record_audit_event_safe
 from app.services.auth_service import AuthenticatedSession, ConflictError
 from app.services.company_service import (
     CompanyDeletionError,
@@ -43,6 +44,38 @@ def list_all_companies(
     return [ManagedCompanyOut.model_validate(c) for c in companies]
 
 
+@router.get("/paginated")
+def list_all_companies_paginated(
+    search: str | None = Query(default=None, max_length=200),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    _auth_session: AuthenticatedSession = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.company_service import list_companies_paginated
+
+    rows, total, total_pages = list_companies_paginated(
+        db,
+        search=search,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+    return PaginatedResult[ManagedCompanyOut](
+        items=[ManagedCompanyOut.model_validate(c) for c in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
 @router.get("/deletion-audits", response_model=list[CompanyDeletionAuditOut])
 def list_deletion_audits(
     limit: int = Query(default=100, ge=1, le=500),
@@ -69,7 +102,7 @@ def get_company_details(
 @router.post("", response_model=ManagedCompanyOut, status_code=status.HTTP_201_CREATED)
 def create_new_company(
     payload: CreateCompanyRequest,
-    _auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
+    auth_session: AuthenticatedSession = Depends(require_superadmin_with_csrf),
     db: Session = Depends(get_db),
 ) -> ManagedCompanyOut:
     try:
@@ -92,6 +125,17 @@ def create_new_company(
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
+    record_audit_event_safe(
+        db,
+        action="company.created",
+        entity_type="company",
+        entity_id=company.id,
+        entity_label=company.name,
+        actor=auth_session.user,
+        company_id=company.id,
+        company_name=company.name,
+        changes={"code": company.code, "name": company.name, "is_active": company.is_active},
+    )
     return ManagedCompanyOut.model_validate(company)
 
 
@@ -128,6 +172,17 @@ def update_existing_company(
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
+    record_audit_event_safe(
+        db,
+        action="company.updated",
+        entity_type="company",
+        entity_id=company.id,
+        entity_label=company.name,
+        actor=auth_session.user,
+        company_id=company.id,
+        company_name=company.name,
+        changes={"code": company.code, "name": company.name, "is_active": company.is_active},
+    )
     return ManagedCompanyOut.model_validate(company)
 
 
@@ -150,6 +205,17 @@ def update_company_status(
     except CompanyNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
+    record_audit_event_safe(
+        db,
+        action="company.status_changed",
+        entity_type="company",
+        entity_id=company.id,
+        entity_label=company.name,
+        actor=auth_session.user,
+        company_id=company.id,
+        company_name=company.name,
+        changes={"is_active": company.is_active},
+    )
     return ManagedCompanyOut.model_validate(company)
 
 
@@ -174,6 +240,22 @@ def delete_company(
     except CompanyDeletionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
+    record_audit_event_safe(
+        db,
+        action="company.deleted",
+        entity_type="company",
+        entity_id=audit.deleted_company_id,
+        entity_label=audit.deleted_company_name,
+        actor=auth_session.user,
+        company_id=audit.deleted_company_id,
+        company_name=audit.deleted_company_name,
+        metadata={
+            "deletion_audit_id": str(audit.id),
+            "deleted_company_code": audit.deleted_company_code,
+            "result": audit.result,
+            "deleted_counts": audit.deleted_counts,
+        },
+    )
     return CompanyDeletionResultOut(
         deleted_company_id=audit.deleted_company_id,
         deleted_company_code=audit.deleted_company_code,

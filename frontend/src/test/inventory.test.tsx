@@ -301,6 +301,18 @@ function createFetchMock(
     if (url.includes("/api/v1/categories")) {
       return new Response(JSON.stringify(sampleCategories), { status: 200 });
     }
+    if (url.includes("/api/v1/products/paginated")) {
+      return new Response(
+        JSON.stringify({
+          items: sampleProducts,
+          total: sampleProducts.length,
+          page: 1,
+          page_size: 20,
+          total_pages: sampleProducts.length ? 1 : 0,
+        }),
+        { status: 200 }
+      );
+    }
     if (url.includes("/api/v1/products")) {
       return new Response(JSON.stringify(sampleProducts), { status: 200 });
     }

@@ -16,6 +16,7 @@ export interface Product {
   unit_of_measure: string;
   barcode: string | null;
   is_active: boolean;
+  has_image?: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -13,23 +13,41 @@ from app.models import (
     Category,
     Company,
     CompanyDeletionAudit,
+    CompanySettings,
     Customer,
+    CycleCountLine,
+    CycleCountSession,
+    DocumentReversal,
     GoodsIssue,
+    BinStockAllocation,
+    ExchangeRate,
     GoodsIssueLine,
     GoodsReceipt,
     GoodsReceiptLine,
     InventoryBalance,
+    InventoryBatch,
+    InventoryCostBalance,
+    InventorySerial,
+    InventoryValuationMovement,
+    Notification,
     Product,
     PurchaseOrder,
     PurchaseOrderHistory,
     PurchaseOrderLine,
     PurchaseOrderSequence,
+    ReportSchedule,
+    ReportScheduleRun,
+    PurchaseReturn,
+    PurchaseReturnLine,
+    SalesReturn,
+    SalesReturnLine,
     SalesOrder,
     SalesOrderHistory,
     SalesOrderLine,
     SalesOrderSequence,
     StockAdjustment,
     StockAdjustmentLine,
+    StockAdjustmentRequest,
     StockLedgerEntry,
     StockTransfer,
     StockTransferDispatch,
@@ -40,11 +58,15 @@ from app.models import (
     StockTransferReceiptLine,
     StockTransferSequence,
     Supplier,
+    SupplierProduct,
     User,
+    UserInvitation,
     UserRole,
     UserSession,
     UserWarehouseAssignment,
     Warehouse,
+    WarehouseBin,
+    WarehouseZone,
 )
 from app.services.auth_service import ConflictError
 
@@ -91,8 +113,50 @@ def list_companies(
     if is_active is not None:
         stmt = stmt.where(Company.is_active == is_active)
 
-    stmt = stmt.order_by(Company.created_at.desc(), Company.code.asc())
+    stmt = stmt.order_by(Company.created_at.desc(), Company.code.asc(), Company.id.asc())
     return list(db.execute(stmt).scalars().all())
+
+
+def list_companies_paginated(
+    db: Session,
+    *,
+    search: str | None = None,
+    is_active: bool | None = None,
+    sort_by: str = "created_at",
+    sort_dir: str = "desc",
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[Company], int, int]:
+    from app.schemas.pagination import paginate_scalars
+
+    stmt = select(Company)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Company.name.ilike(pattern),
+                Company.code.ilike(pattern),
+                Company.email.ilike(pattern),
+                Company.city.ilike(pattern),
+            )
+        )
+    if is_active is not None:
+        stmt = stmt.where(Company.is_active == is_active)
+
+    col_map = {
+        "name": Company.name,
+        "code": Company.code,
+        "created_at": Company.created_at,
+    }
+    col = col_map.get(sort_by, Company.created_at)
+    primary = col.asc() if sort_dir == "asc" else col.desc()
+    return paginate_scalars(
+        db,
+        stmt,
+        page=page,
+        page_size=page_size,
+        order_by_clauses=(primary, Company.code.asc(), Company.id.asc()),
+    )
 
 
 def get_company_by_id(db: Session, company_id: uuid.UUID) -> Company:
@@ -448,12 +512,93 @@ def delete_company_with_cascade(
             PurchaseOrderLine,
             PurchaseOrder,
             PurchaseOrderSequence,
+    ReportSchedule,
+    ReportScheduleRun,
+    PurchaseReturn,
+    PurchaseReturnLine,
+    SalesReturn,
+    SalesReturnLine,
         ):
             counts[model.__tablename__] = int(
                 db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
             )
 
         # 6. Inventory Adjustments (self-FK handled leaf-first)
+        counts["report_schedule_runs"] = int(
+            db.execute(delete(ReportScheduleRun).where(ReportScheduleRun.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["report_schedules"] = int(
+            db.execute(delete(ReportSchedule).where(ReportSchedule.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["exchange_rates"] = int(
+            db.execute(delete(ExchangeRate).where(ExchangeRate.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["bin_stock_allocations"] = int(
+            db.execute(delete(BinStockAllocation).where(BinStockAllocation.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["warehouse_bins"] = int(
+            db.execute(delete(WarehouseBin).where(WarehouseBin.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["warehouse_zones"] = int(
+            db.execute(delete(WarehouseZone).where(WarehouseZone.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["inventory_serials"] = int(
+            db.execute(delete(InventorySerial).where(InventorySerial.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["inventory_batches"] = int(
+            db.execute(delete(InventoryBatch).where(InventoryBatch.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["notifications"] = int(
+            db.execute(delete(Notification).where(Notification.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["inventory_valuation_movements"] = int(
+            db.execute(delete(InventoryValuationMovement).where(InventoryValuationMovement.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["inventory_cost_balances"] = int(
+            db.execute(delete(InventoryCostBalance).where(InventoryCostBalance.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["purchase_return_lines"] = int(
+            db.execute(delete(PurchaseReturnLine).where(PurchaseReturnLine.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["purchase_returns"] = int(
+            db.execute(delete(PurchaseReturn).where(PurchaseReturn.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["sales_return_lines"] = int(
+            db.execute(delete(SalesReturnLine).where(SalesReturnLine.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["sales_returns"] = int(
+            db.execute(delete(SalesReturn).where(SalesReturn.company_id == deleted_company_id)).rowcount or 0
+        )
+        counts["supplier_products"] = int(
+            db.execute(
+                delete(SupplierProduct).where(SupplierProduct.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+        counts["cycle_count_lines"] = int(
+            db.execute(
+                delete(CycleCountLine).where(CycleCountLine.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+        counts["cycle_count_sessions"] = int(
+            db.execute(
+                delete(CycleCountSession).where(CycleCountSession.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+        counts["document_reversals"] = int(
+            db.execute(
+                delete(DocumentReversal).where(DocumentReversal.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
+        counts["stock_adjustment_requests"] = int(
+            db.execute(
+                delete(StockAdjustmentRequest).where(StockAdjustmentRequest.company_id == deleted_company_id)
+            ).rowcount
+            or 0
+        )
         counts["stock_adjustment_lines"] = int(
             db.execute(
                 delete(StockAdjustmentLine).where(StockAdjustmentLine.company_id == deleted_company_id)
@@ -484,7 +629,7 @@ def delete_company_with_cascade(
         )
 
         # 9. Master data (children -> parent)
-        for model in (Product, Category, Supplier, Customer, Warehouse):
+        for model in (Product, Category, Supplier, Customer, UserInvitation, CompanySettings, Warehouse):
             counts[model.__tablename__] = int(
                 db.execute(delete(model).where(model.company_id == deleted_company_id)).rowcount or 0
             )

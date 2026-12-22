@@ -18,6 +18,7 @@ from app.schemas.warehouses import (
     UpdateWarehouseStatusRequest,
     WarehouseOut,
 )
+from app.services.audit_service import record_audit_event_safe
 from app.services.auth_service import AuthenticatedSession, ConflictError
 from app.services.warehouse_service import (
     WarehouseNotFoundError,
@@ -52,6 +53,43 @@ def list_warehouses(
         db, scoped_company_id, warehouse_ids=allowed_wh_ids
     )
     return [WarehouseOut.model_validate(w) for w in warehouses]
+
+
+@router.get("/paginated")
+def list_warehouses_paginated(
+    search: str | None = Query(default=None, max_length=200),
+    company_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    auth_session: AuthenticatedSession = Depends(require_master_data_reader),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.warehouse_service import list_company_warehouses_paginated
+
+    scoped_company_id = resolve_list_company_id(auth_session.user, company_id)
+    allowed_wh_ids = _allowed_warehouse_ids_for_read(auth_session)
+    rows, total, total_pages = list_company_warehouses_paginated(
+        db,
+        scoped_company_id,
+        warehouse_ids=allowed_wh_ids,
+        search=search,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+    return PaginatedResult[WarehouseOut](
+        items=[WarehouseOut.model_validate(w) for w in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 @router.get("/{warehouse_id}", response_model=WarehouseOut)
@@ -99,6 +137,17 @@ def create_warehouse(
             detail=str(exc),
         ) from exc
 
+    record_audit_event_safe(
+        db,
+        action="warehouse.created",
+        entity_type="warehouse",
+        entity_id=warehouse.id,
+        entity_label=warehouse.name,
+        actor=auth_session.user,
+        company_id=warehouse.company_id,
+        warehouse_id=warehouse.id,
+        changes={"code": warehouse.code, "name": warehouse.name, "is_active": warehouse.is_active},
+    )
     return WarehouseOut.model_validate(warehouse)
 
 
@@ -130,6 +179,17 @@ def update_warehouse(
             detail=str(exc),
         ) from exc
 
+    record_audit_event_safe(
+        db,
+        action="warehouse.updated",
+        entity_type="warehouse",
+        entity_id=warehouse.id,
+        entity_label=warehouse.name,
+        actor=auth_session.user,
+        company_id=warehouse.company_id,
+        warehouse_id=warehouse.id,
+        changes={"code": warehouse.code, "name": warehouse.name, "is_active": warehouse.is_active},
+    )
     return WarehouseOut.model_validate(warehouse)
 
 
@@ -153,4 +213,15 @@ def update_warehouse_status(
             detail=str(exc),
         ) from exc
 
+    record_audit_event_safe(
+        db,
+        action="warehouse.status_changed",
+        entity_type="warehouse",
+        entity_id=warehouse.id,
+        entity_label=warehouse.name,
+        actor=auth_session.user,
+        company_id=warehouse.company_id,
+        warehouse_id=warehouse.id,
+        changes={"is_active": warehouse.is_active},
+    )
     return WarehouseOut.model_validate(warehouse)

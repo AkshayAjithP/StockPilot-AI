@@ -86,5 +86,5 @@ jobs:
             --allow-unauthenticated \
             --port=8080 \
             --set-secrets="DATABASE_URL=DATABASE_URL:1" \
-            --set-env-vars="^@^ENVIRONMENT=production@DEBUG=false@COOKIE_SECURE=true@COOKIE_SAMESITE=lax@SESSION_COOKIE_NAME=__session@CORS_ORIGINS=https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com" \
+            --set-env-vars="^@^ENVIRONMENT=production@DEBUG=false@COOKIE_SECURE=true@COOKIE_SAMESITE=lax@SESSION_COOKIE_NAME=__session@FRONTEND_BASE_URL=https://${GCP_PROJECT_ID}.web.app@CORS_ORIGINS=https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com" \
             --quiet

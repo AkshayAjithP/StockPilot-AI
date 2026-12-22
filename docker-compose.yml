@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: stockpilot-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stockpilot_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-stockpilot_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stockpilot_local_dev_only}
+    ports:
+      # Bind strictly to loopback so local PostgreSQL is never exposed externally
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - stockpilot_pg_dev_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stockpilot_dev} -d ${POSTGRES_DB:-stockpilot_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: stockpilot-mailpit-dev
+    restart: unless-stopped
+    ports:
+      # Bind strictly to loopback for local-only email capture
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+  stockpilot_pg_dev_data:
+    name: stockpilot_pg_dev_data

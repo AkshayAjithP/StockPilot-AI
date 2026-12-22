@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.services.audit_service import record_audit_event
 from app.models import (
     Company,
     Customer,
@@ -47,6 +48,7 @@ from app.schemas.sales_orders import (
     SORefUserOut,
     SORefWarehouseOut,
 )
+from app.services.company_settings_service import get_effective_company_defaults
 from app.services.inventory_service import (
     _compute_fingerprint,
     _ensure_utc,
@@ -146,11 +148,12 @@ def _next_so_seq_number(db: Session, company_id: uuid.UUID, *, kind: str) -> str
     seq = db.execute(lock_stmt).scalar_one()
 
     if kind == "SO":
+        defaults = get_effective_company_defaults(db, company_id)
         num = seq.so_next_number
         seq.so_next_number = num + 1
         seq.updated_at = now
         db.flush()
-        return f"SO-{num:06d}"
+        return f"{defaults.sales_order_prefix}-{num:06d}"
     num = seq.gi_next_number
     seq.gi_next_number = num + 1
     seq.updated_at = now
@@ -506,7 +509,10 @@ def create_sales_order(
             so_number=so_number,
             order_date=payload.order_date,
             requested_delivery_date=payload.requested_delivery_date,
-            currency_code=payload.currency_code,
+            currency_code=(
+                payload.currency_code
+                or get_effective_company_defaults(db, company_id).base_currency
+            ),
             customer_reference=payload.customer_reference.strip() if payload.customer_reference else None,
             status="DRAFT",
             notes=payload.notes.strip() if payload.notes else None,
@@ -532,8 +538,27 @@ def create_sales_order(
             actor_id=actor.id,
             remarks=f"Created draft Sales Order {so_number}.",
         )
+        record_audit_event(
+            db,
+            action="sales_order.created",
+            entity_type="sales_order",
+            entity_id=so.id,
+            entity_label=so.so_number,
+            actor=actor,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            changes={"after": {"status": so.status, "grand_total": str(so.grand_total)}},
+            metadata={"so_number": so.so_number, "line_count": len(prepared_lines)},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise SOConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise SOConflictError("Could not create sales order due to a constraint conflict.") from exc
 
@@ -612,8 +637,27 @@ def update_draft_sales_order(
             actor_id=actor.id,
             remarks="Updated draft sales order.",
         )
+        record_audit_event(
+            db,
+            action="sales_order.updated",
+            entity_type="sales_order",
+            entity_id=so.id,
+            entity_label=so.so_number,
+            actor=actor,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            changes={"after": {"status": so.status, "grand_total": str(so.grand_total)}},
+            metadata={"so_number": so.so_number},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise SOConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise SOConflictError("Could not update sales order due to a constraint conflict.") from exc
 
@@ -650,6 +694,19 @@ def submit_sales_order(
         to_status="SUBMITTED",
         actor_id=actor.id,
         remarks=remarks or "Submitted for approval.",
+    )
+    record_audit_event(
+        db,
+        action="sales_order.submitted",
+        entity_type="sales_order",
+        entity_id=so.id,
+        entity_label=so.so_number,
+        actor=actor,
+        company_id=so.company_id,
+        warehouse_id=so.warehouse_id,
+        changes={"before": {"status": "DRAFT"}, "after": {"status": "SUBMITTED"}},
+        metadata={"so_number": so.so_number, "remarks": remarks},
+        commit=False,
     )
     db.commit()
     return _build_so_detail(db.execute(_so_detail_query(so.id)).unique().scalar_one())
@@ -773,8 +830,40 @@ def approve_sales_order(
             remarks=(payload.remarks or "Approved sales order and reserved available stock.")
             + (f" [Override: {payload.override_reason.strip()}]" if override_used and payload.override_reason else ""),
         )
+        from app.services.notification_service import create_notification
+        create_notification(
+            db,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            event_type="SO_STATUS",
+            severity="INFO",
+            title=f"Sales Order approved: {so.so_number}",
+            message=f"Sales Order {so.so_number} is approved and stock has been reserved.",
+            entity_type="sales_order",
+            entity_id=so.id,
+            dedupe_key=f"so_approved:{so.id}",
+        )
+        record_audit_event(
+            db,
+            action="sales_order.approved",
+            entity_type="sales_order",
+            entity_id=so.id,
+            entity_label=so.so_number,
+            actor=actor,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            changes={"before": {"status": "SUBMITTED"}, "after": {"status": "APPROVED"}},
+            metadata={"so_number": so.so_number, "override_used": override_used},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise SOConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise SOConflictError("Could not approve sales order due to a concurrent conflict.") from exc
 
@@ -843,8 +932,27 @@ def cancel_sales_order(
             actor_id=actor.id,
             remarks=reason.strip(),
         )
+        record_audit_event(
+            db,
+            action="sales_order.cancelled",
+            entity_type="sales_order",
+            entity_id=so.id,
+            entity_label=so.so_number,
+            actor=actor,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            changes={"before": {"status": prev_status}, "after": {"status": "CANCELLED"}},
+            metadata={"so_number": so.so_number, "reason": reason.strip()},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise SOConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise SOConflictError("Could not cancel sales order due to a concurrent conflict.") from exc
 
@@ -928,6 +1036,7 @@ def post_goods_issue(
 
     seen: set[uuid.UUID] = set()
     validated: list[tuple[SalesOrderLine, Decimal, str | None]] = []
+    tracking_by_so_line: dict[uuid.UUID, GoodsIssueLineIn] = {}
 
     for req_ln in payload.lines:
         if req_ln.sales_order_line_id in seen:
@@ -958,6 +1067,7 @@ def post_goods_issue(
             )
 
         validated.append((so_line, issued_qty, req_ln.remarks.strip() if req_ln.remarks else None))
+        tracking_by_so_line[so_line.id] = req_ln
 
     try:
         now = _utc_now()
@@ -1027,6 +1137,77 @@ def post_goods_issue(
             )
             db.add(ledger)
             db.flush()
+            from app.services.valuation_service import apply_outgoing_cost
+            apply_outgoing_cost(
+                db,
+                company_id=so.company_id,
+                warehouse_id=so.warehouse_id,
+                product_id=so_line.product_id,
+                new_qty=new_on_hand,
+                issued_qty=issued_qty,
+                movement_type="SALES_ISSUE",
+                stock_ledger_entry_id=ledger.id,
+                source_reference=issue_number,
+                idempotency_key=f"val:gi:{gi.id}:{so_line.id}",
+                actor=actor,
+            )
+            if new_on_hand <= ZERO4 or (bal.low_stock_threshold is not None and new_on_hand <= Decimal(bal.low_stock_threshold)):
+                from app.services.notification_service import create_notification
+                is_oos = new_on_hand <= ZERO4
+                create_notification(
+                    db,
+                    company_id=so.company_id,
+                    warehouse_id=so.warehouse_id,
+                    event_type="OUT_OF_STOCK" if is_oos else "LOW_STOCK",
+                    severity="CRITICAL" if is_oos else "WARNING",
+                    title="Out of stock alert" if is_oos else "Low stock alert",
+                    message=f"Stock balance dropped to {new_on_hand:.4f} after Goods Issue {issue_number}.",
+                    entity_type="inventory_balance",
+                    entity_id=bal.id,
+                    dedupe_key=f"{'oos' if is_oos else 'low'}:{so.warehouse_id}:{so_line.product_id}:{gi.id}",
+                )
+
+            req_tr = tracking_by_so_line.get(so_line.id)
+            tr_batch_num = req_tr.batch_number.strip().upper() if req_tr and req_tr.batch_number and req_tr.batch_number.strip() else None
+            tr_serials = req_tr.serial_numbers if req_tr else None
+            tr_bin_id = req_tr.bin_id if req_tr else None
+            prod_obj = db.get(Product, so_line.product_id)
+            tr_serials_json = None
+            from app.services.tracking_integration_service import (
+                deduct_batches_fefo,
+                deduct_from_bin,
+                dump_serials_json,
+                issue_serials,
+            )
+            if tr_batch_num or (prod_obj is not None and (prod_obj.track_batches or prod_obj.track_expiry)):
+                taken = deduct_batches_fefo(
+                    db,
+                    company_id=so.company_id,
+                    warehouse_id=so.warehouse_id,
+                    product_id=so_line.product_id,
+                    qty=issued_qty,
+                    explicit_batch_number=tr_batch_num,
+                )
+                if taken and not tr_batch_num:
+                    tr_batch_num = taken[0][0].batch_number
+            if tr_serials:
+                issue_serials(
+                    db,
+                    company_id=so.company_id,
+                    warehouse_id=so.warehouse_id,
+                    product_id=so_line.product_id,
+                    serial_numbers=tr_serials,
+                )
+                tr_serials_json = dump_serials_json(tr_serials)
+            if tr_bin_id is not None:
+                deduct_from_bin(
+                    db,
+                    company_id=so.company_id,
+                    warehouse_id=so.warehouse_id,
+                    bin_id=tr_bin_id,
+                    product_id=so_line.product_id,
+                    qty=issued_qty,
+                )
 
             db.add(
                 GoodsIssueLine(
@@ -1038,6 +1219,9 @@ def post_goods_issue(
                     issued_qty=issued_qty,
                     remarks=remarks,
                     ledger_entry_id=ledger.id,
+                    batch_number=tr_batch_num,
+                    serial_numbers_json=tr_serials_json,
+                    bin_id=tr_bin_id,
                 )
             )
             so_line.fulfilled_qty = (Decimal(so_line.fulfilled_qty) + issued_qty).quantize(Q4, rounding=ROUND_HALF_UP)
@@ -1056,8 +1240,31 @@ def post_goods_issue(
             actor_id=actor.id,
             remarks=f"Posted Goods Issue {issue_number}.",
         )
+        record_audit_event(
+            db,
+            action="goods_issue.posted",
+            entity_type="goods_issue",
+            entity_id=gi.id,
+            entity_label=issue_number,
+            actor=actor,
+            company_id=so.company_id,
+            warehouse_id=so.warehouse_id,
+            changes={"before": {"so_status": prev_status}, "after": {"so_status": so.status}},
+            metadata={
+                "so_id": str(so.id),
+                "so_number": so.so_number,
+                "issue_number": issue_number,
+            },
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise SOConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         if idem_key is not None:
             replay = _find_goods_issue_replay(

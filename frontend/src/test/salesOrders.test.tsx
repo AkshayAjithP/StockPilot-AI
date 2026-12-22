@@ -108,6 +108,7 @@ function stubFetch(role: string) {
       const url = String(input);
       if (url.includes("/api/v1/auth/me")) return jsonResp({ user, csrf_token: "csrf" });
       if (url.includes("/api/v1/companies")) return jsonResp([{ id: "c1", code: "C1", name: "Co1", is_active: true }]);
+      if (url.includes("/api/v1/customers/paginated")) return jsonResp({ items: [mockCustomer], total: 1, page: 1, page_size: 20, total_pages: 1 });
       if (url.includes("/api/v1/customers")) return jsonResp([mockCustomer]);
       if (url.includes("/api/v1/warehouses")) return jsonResp([{ id: "wh1", company_id: "c1", code: "WH1", name: "Main WH", is_active: true }]);
       if (url.includes("/api/v1/products")) return jsonResp([{ id: "p1", company_id: "c1", sku: "SKU-1", name: "Widget A", unit_of_measure: "Piece (pcs)", is_active: true }]);

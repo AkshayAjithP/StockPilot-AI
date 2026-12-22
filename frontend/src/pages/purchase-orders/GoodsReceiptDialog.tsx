@@ -19,6 +19,10 @@ interface ReceiptDraftLine {
   rejected_qty: string;
   rejection_reason: string;
   remarks: string;
+  batch_number: string;
+  expiry_date: string;
+  serial_numbers: string;
+  bin_id: string;
 }
 
 interface GoodsReceiptDialogProps {
@@ -61,6 +65,10 @@ export function GoodsReceiptDialog({
         rejected_qty: "0",
         rejection_reason: "",
         remarks: "",
+        batch_number: "",
+        expiry_date: "",
+        serial_numbers: "",
+        bin_id: "",
       }))
     );
   }, [isOpen, po]);
@@ -140,6 +148,12 @@ export function GoodsReceiptDialog({
             rejected_qty: (dl.rejected_qty || "0").trim(),
             rejection_reason: dl.rejection_reason.trim() || null,
             remarks: dl.remarks.trim() || null,
+            batch_number: dl.batch_number.trim() || null,
+            expiry_date: dl.expiry_date.trim() || null,
+            serial_numbers: dl.serial_numbers.trim()
+              ? dl.serial_numbers.split(",").map((s) => s.trim()).filter(Boolean)
+              : null,
+            bin_id: dl.bin_id.trim() || null,
           })),
         },
         idempotencyKeyRef.current

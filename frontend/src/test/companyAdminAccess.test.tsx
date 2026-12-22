@@ -31,6 +31,29 @@ describe("Company Admin operational access", () => {
         if (url.endsWith("/api/v1/auth/me")) {
           return new Response(JSON.stringify(companyAdminAuth), { status: 200 });
         }
+        if (url.includes("/api/v1/warehouses/paginated")) {
+          return new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "w1",
+                  company_id: companyAdminAuth.user.company.id,
+                  name: "Pacific Hub",
+                  code: "WH-PAC",
+                  address: "Dock 1",
+                  description: null,
+                  is_active: true,
+                  created_at: "2026-12-20T09:00:00Z",
+                },
+              ],
+              total: 1,
+              page: 1,
+              page_size: 20,
+              total_pages: 1,
+            }),
+            { status: 200 }
+          );
+        }
         if (url.includes("/api/v1/warehouses")) {
           return new Response(
             JSON.stringify([
@@ -48,11 +71,20 @@ describe("Company Admin operational access", () => {
             { status: 200 }
           );
         }
+        if (url.includes("/api/v1/categories/paginated")) {
+          return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 0 }), { status: 200 });
+        }
         if (url.includes("/api/v1/categories")) {
           return new Response(JSON.stringify([]), { status: 200 });
         }
+        if (url.includes("/api/v1/products/paginated")) {
+          return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 0 }), { status: 200 });
+        }
         if (url.includes("/api/v1/products")) {
           return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url.includes("/api/v1/suppliers/paginated")) {
+          return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 0 }), { status: 200 });
         }
         if (url.includes("/api/v1/suppliers")) {
           return new Response(JSON.stringify([]), { status: 200 });

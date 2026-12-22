@@ -15,13 +15,14 @@ import { listCompaniesRequest } from "../api/companies";
 import {
   createProductRequest,
   generateSkuRequest,
-  listProductsRequest,
+  listProductsPaginatedRequest,
   updateProductRequest,
   updateProductStatusRequest,
 } from "../api/products";
-import { Button, StatusBadge } from "../components/ui";
+import { Button, Pagination, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
 import { UnitSelector } from "../components/ui/UnitSelector";
+import { ProductImageUploader } from "../components/products/ProductImageUploader";
 import { CUSTOM_UNIT_VALUE, isStandardUnit } from "../config/units";
 import { useAuth } from "../context/AuthContext";
 import type { Category } from "../types/categories";
@@ -52,6 +53,9 @@ export function ProductManagementPage() {
   const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [categories, setCategories] = useState<Category[]>([]);
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,14 +95,22 @@ export function ProductManagementPage() {
 
   const loadProducts = useCallback(async () => {
     setLoadError(null);
-    const data = await listProductsRequest({
+    const data = await listProductsPaginatedRequest({
       search: searchQuery,
       company_id: isSuperAdmin ? companyFilter : undefined,
       category_id: categoryFilter,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     });
-    setProducts(data);
-  }, [isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter]);
+    const maxPage = Math.max(1, data.total_pages);
+    if (page > maxPage) {
+      setPage(maxPage);
+      return;
+    }
+    setProducts(data.items);
+    setTotalItems(data.total);
+  }, [isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter, page, pageSize]);
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -129,21 +141,33 @@ export function ProductManagementPage() {
   }, [canManageMasterData]);
 
   useEffect(() => {
+    setPage(1);
+  }, [searchQuery, companyFilter, categoryFilter, statusFilter]);
+
+  useEffect(() => {
     if (!canManageMasterData) return;
 
     let active = true;
     setIsLoading(true);
     setLoadError(null);
 
-    listProductsRequest({
+    listProductsPaginatedRequest({
       search: searchQuery,
       company_id: isSuperAdmin ? companyFilter : undefined,
       category_id: categoryFilter,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     })
       .then((data) => {
         if (!active) return;
-        setProducts(data);
+        const maxPage = Math.max(1, data.total_pages);
+        if (page > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setProducts(data.items);
+        setTotalItems(data.total);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -160,7 +184,7 @@ export function ProductManagementPage() {
     return () => {
       active = false;
     };
-  }, [canManageMasterData, isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter]);
+  }, [canManageMasterData, isSuperAdmin, searchQuery, companyFilter, categoryFilter, statusFilter, page, pageSize]);
 
   const companyNameById = useMemo(
     () => new Map(companies.map((c) => [c.id, c.name])),
@@ -675,6 +699,22 @@ export function ProductManagementPage() {
                     disabled={isSaving}
                   />
                 </div>
+                {formMode === "edit" && editingProduct ? (
+                  <div className="sp-field" style={{ gridColumn: "1 / -1" }}>
+                    <label className="sp-label">Product Image</label>
+                    <ProductImageUploader
+                      productId={editingProduct.id}
+                      hasImage={Boolean(
+                        products.find((p) => p.id === editingProduct.id)?.has_image ??
+                          editingProduct.has_image,
+                      )}
+                      canWrite={canWrite}
+                      onChanged={() => {
+                        void loadProducts();
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <div className="sp-field">
@@ -811,12 +851,30 @@ export function ProductManagementPage() {
                     return (
                       <tr key={product.id}>
                         <td>
-                          <div className="sp-table-primary">{product.name}</div>
-                          {product.description && (
-                            <div className="sp-table-subtext" title={product.description}>
-                              {product.description}
+                          <div className="flex items-center gap-2.5">
+                            {product.has_image ? (
+                              <img
+                                src={`/api/v1/products/${product.id}/image`}
+                                alt={product.name}
+                                className="w-9 h-9 rounded object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div
+                                className="w-9 h-9 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 text-slate-400"
+                                aria-hidden="true"
+                              >
+                                <Package size={15} />
+                              </div>
+                            )}
+                            <div>
+                              <div className="sp-table-primary">{product.name}</div>
+                              {product.description && (
+                                <div className="sp-table-subtext" title={product.description}>
+                                  {product.description}
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </div>
                         </td>
                         {isSuperAdmin && (
                           <td className="sp-table-secondary">
@@ -879,6 +937,16 @@ export function ProductManagementPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </section>

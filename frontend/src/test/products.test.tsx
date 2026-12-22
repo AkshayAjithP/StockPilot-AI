@@ -122,6 +122,18 @@ describe("Product Management page", () => {
       if (url.includes("/api/v1/categories")) {
         return new Response(JSON.stringify([activeCategory, inactiveCategory]), { status: 200 });
       }
+      if (url.includes("/api/v1/products/paginated") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: currentProducts,
+            total: currentProducts.length,
+            page: 1,
+            page_size: 20,
+            total_pages: currentProducts.length ? 1 : 0,
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/api/v1/products") && method === "GET") {
         // Return updated/created product based on whether POST/PUT/PATCH happened
         return new Response(JSON.stringify(currentProducts), { status: 200 });
@@ -228,6 +240,18 @@ describe("Product Management page", () => {
       }
       if (url.includes("/api/v1/products/generate-sku") && method === "POST") {
         return new Response(JSON.stringify({ sku: "SP-CATELEC-AB12CD" }), { status: 200 });
+      }
+      if (url.includes("/api/v1/products/paginated") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: [legacyProduct],
+            total: 1,
+            page: 1,
+            page_size: 20,
+            total_pages: 1,
+          }),
+          { status: 200 }
+        );
       }
       if (url.includes("/api/v1/products") && method === "GET") {
         return new Response(JSON.stringify([legacyProduct]), { status: 200 });

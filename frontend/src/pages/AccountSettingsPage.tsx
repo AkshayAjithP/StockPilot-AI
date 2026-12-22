@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, UserCheck } from "lucide-react";
 import { changePasswordRequest, updateUsernameRequest } from "../api/auth";
 import { ApiError } from "../api/client";
+import { ActiveSessionsSection } from "../components/account/ActiveSessionsSection";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
 
@@ -347,6 +348,9 @@ export function AccountSettingsPage() {
             </div>
           </form>
         </section>
+
+        {/* Active Sessions */}
+        <ActiveSessionsSection />
       </div>
     </div>
   );

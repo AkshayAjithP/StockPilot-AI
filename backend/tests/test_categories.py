@@ -139,18 +139,18 @@ def test_superadmin_creates_edits_and_toggles_categories(
     assert react.status_code == 200
     assert react.json()["is_active"] is True
 
-    # No DELETE endpoint exists
+    # G-19 safe delete removes empty leaf categories
     assert (
         client.delete(
             f"/api/v1/categories/{cat_1['id']}",
             headers={"X-CSRF-Token": csrf},
         ).status_code
-        == 405
+        == 204
     )
 
     listed = client.get("/api/v1/categories")
     assert listed.status_code == 200
-    assert len(listed.json()) == 2
+    assert len(listed.json()) == 1
 
 
 def test_category_validation_rejects_blank_and_invalid_code(

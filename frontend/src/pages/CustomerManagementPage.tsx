@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { listCompaniesRequest } from "../api/companies";
 import {
   createCustomerRequest,
-  listCustomersRequest,
+  listCustomersPaginatedRequest,
   updateCustomerRequest,
   updateCustomerStatusRequest,
 } from "../api/customers";
@@ -22,6 +22,7 @@ import {
   FormField,
   Input,
   PageHeader,
+  Pagination,
   Select,
   StatusBadge,
   TableSkeleton,
@@ -36,6 +37,9 @@ export function CustomerManagementPage() {
   const canWrite = user?.role === "superadmin" || user?.role === "company_admin";
 
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [companyFilter, setCompanyFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -70,22 +74,34 @@ export function CustomerManagementPage() {
     }
   }, [isSuperAdmin]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [companyFilter, search, statusFilter]);
+
   const loadCustomers = useCallback(async () => {
     setIsLoading(true);
     setPageError(null);
     try {
-      const data = await listCustomersRequest({
+      const data = await listCustomersPaginatedRequest({
         company_id: isSuperAdmin && companyFilter ? companyFilter : undefined,
         search: search || undefined,
         is_active: statusFilter === "all" ? undefined : statusFilter === "active",
+        page,
+        page_size: pageSize,
       });
-      setCustomers(data);
+      const maxPage = Math.max(1, data.total_pages);
+      if (page > maxPage) {
+        setPage(maxPage);
+        return;
+      }
+      setCustomers(data.items);
+      setTotalItems(data.total);
     } catch (err) {
       setPageError(err instanceof ApiError ? err.message : "Failed to load customers.");
     } finally {
       setIsLoading(false);
     }
-  }, [isSuperAdmin, companyFilter, search, statusFilter]);
+  }, [isSuperAdmin, companyFilter, search, statusFilter, page, pageSize]);
 
   useEffect(() => {
     loadCustomers();
@@ -273,6 +289,7 @@ export function CustomerManagementPage() {
             }
           />
         ) : (
+          <>
           <DataTable>
             <thead>
               <tr>
@@ -325,6 +342,17 @@ export function CustomerManagementPage() {
               ))}
             </tbody>
           </DataTable>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
+          </>
         )}
       </Card>
 

@@ -119,6 +119,9 @@ class TransferDispatchLineIn(BaseModel):
 
     transfer_line_id: uuid.UUID
     dispatched_qty: Decimal | str | int
+    batch_number: str | None = Field(default=None, max_length=80)
+    serial_numbers: list[str] | None = None
+    source_bin_id: uuid.UUID | None = None
 
     @field_validator("dispatched_qty")
     @classmethod
@@ -145,6 +148,11 @@ class TransferReceiptLineIn(BaseModel):
     rejected_qty: Decimal | str | int = Decimal("0")
     rejection_reason: str | None = Field(default=None, max_length=1000)
     remarks: str | None = Field(default=None, max_length=1000)
+    batch_number: str | None = Field(default=None, max_length=80)
+    manufacturing_date: date | None = None
+    expiry_date: date | None = None
+    serial_numbers: list[str] | None = None
+    destination_bin_id: uuid.UUID | None = None
 
     @field_validator("accepted_qty")
     @classmethod

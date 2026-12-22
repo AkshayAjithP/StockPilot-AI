@@ -29,6 +29,7 @@ export function UnitSelector({
   disabled = false,
 }: UnitSelectorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -108,7 +109,30 @@ export function UnitSelector({
     }
   }, [activeIndex, isOpen]);
 
-  function selectOption(option: FlatOption) {
+  function focusNextField() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const scope = trigger.closest("form, [role='dialog']") ?? document;
+    const allInScope = Array.from(
+      scope.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    const triggerIdx = allInScope.indexOf(trigger);
+    if (triggerIdx !== -1) {
+      const after = allInScope.slice(triggerIdx + 1).find((el) => {
+        if (containerRef.current?.contains(el)) return false;
+        return window.getComputedStyle(el).display !== "none" && window.getComputedStyle(el).visibility !== "hidden";
+      });
+      if (after) {
+        after.focus();
+        return;
+      }
+    }
+    trigger.focus();
+  }
+
+  function selectOption(option: FlatOption, moveFocus: "trigger" | "next" = "trigger") {
     if (option.kind === "custom") {
       onChange(CUSTOM_UNIT_VALUE);
       const trimmed = query.trim();
@@ -120,6 +144,11 @@ export function UnitSelector({
     }
     setIsOpen(false);
     setQuery("");
+    if (moveFocus === "next") {
+      requestAnimationFrame(() => focusNextField());
+    } else {
+      requestAnimationFrame(() => triggerRef.current?.focus());
+    }
   }
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -140,11 +169,27 @@ export function UnitSelector({
     } else if (event.key === "Enter") {
       event.preventDefault();
       const target = flatOptions[activeIndex];
-      if (target) selectOption(target);
+      if (target) selectOption(target, "trigger");
+    } else if (event.key === "Tab") {
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+        setIsOpen(false);
+        setQuery("");
+        triggerRef.current?.focus();
+        return;
+      }
+      const target = flatOptions[activeIndex] ?? flatOptions[0];
+      if (target) {
+        event.preventDefault();
+        selectOption(target, "next");
+      } else {
+        setIsOpen(false);
+        setQuery("");
+      }
     } else if (event.key === "Escape") {
       event.preventDefault();
       setIsOpen(false);
       setQuery("");
+      triggerRef.current?.focus();
     }
   }
 
@@ -153,6 +198,7 @@ export function UnitSelector({
   return (
     <div className="sp-combobox" ref={containerRef}>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         role="combobox"
@@ -181,6 +227,7 @@ export function UnitSelector({
               ref={searchInputRef}
               type="text"
               aria-label="Search units of measurement"
+              aria-activedescendant={flatOptions[activeIndex] ? `${id}-option-${activeIndex}` : undefined}
               placeholder="Search unit or abbreviation (e.g. kg, Litre, Box)…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -206,6 +253,7 @@ export function UnitSelector({
                   return (
                     <button
                       key={opt.value}
+                      id={`${id}-option-${idx}`}
                       ref={(el) => {
                         optionRefs.current[idx] = el;
                       }}
@@ -243,6 +291,7 @@ export function UnitSelector({
               return (
                 <div className="sp-combobox-custom-section">
                   <button
+                    id={`${id}-option-${idx}`}
                     ref={(el) => {
                       optionRefs.current[idx] = el;
                     }}

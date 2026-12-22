@@ -234,3 +234,88 @@ def test_seed_does_not_create_duplicate_admin_after_username_change(
     users = test_db_session.execute(select(User)).scalars().all()
     assert len(users) == 1
     assert users[0].email == renamed_email
+
+
+def test_all_four_roles_can_change_own_password_and_cannot_target_other_users(
+    client: TestClient, test_db_session: Session
+) -> None:
+    from app.models import UserRole
+
+    company = test_db_session.execute(select(Company)).scalar_one()
+    role_accounts = [
+        (UserRole.COMPANY_ADMIN.value, "ca-pw@northstar-test.com", "OldPass!123"),
+        (UserRole.WAREHOUSE_MANAGER.value, "wm-pw@northstar-test.com", "OldPass!123"),
+        (UserRole.WAREHOUSE_STAFF.value, "ws-pw@northstar-test.com", "OldPass!123"),
+    ]
+    for role, email, pw in role_accounts:
+        test_db_session.add(
+            User(
+                company_id=company.id,
+                email=email,
+                full_name=f"Test {role}",
+                password_hash=hash_password(pw),
+                role=role,
+                is_active=True,
+            )
+        )
+    test_db_session.commit()
+
+    all_accounts = [
+        (UserRole.SUPERADMIN.value, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD),
+        *role_accounts,
+    ]
+    superadmin = test_db_session.execute(
+        select(User).where(User.email == TEST_ADMIN_EMAIL)
+    ).scalar_one()
+    superadmin_hash_after_own_change: str | None = None
+
+    for role, email, old_pw in all_accounts:
+        new_pw = f"NewPass!{role[:3].upper()}99"
+        csrf = _login(client, email, old_pw)
+
+        # Missing CSRF rejected
+        no_csrf = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": old_pw,
+                "new_password": new_pw,
+                "confirm_password": new_pw,
+            },
+        )
+        assert no_csrf.status_code == 403
+
+        # Attempting to supply another user's id/email in payload only changes the actor's own account
+        resp = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": old_pw,
+                "new_password": new_pw,
+                "confirm_password": new_pw,
+                "user_id": str(superadmin.id),
+                "email": TEST_ADMIN_EMAIL,
+            },
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert resp.status_code == 200, f"{role} failed: {resp.text}"
+
+        # Old password rejected, new password succeeds
+        assert (
+            client.post("/api/v1/auth/login", json={"email": email, "password": old_pw}).status_code
+            == 401
+        )
+        assert (
+            client.post("/api/v1/auth/login", json={"email": email, "password": new_pw}).status_code
+            == 200
+        )
+
+        # Sign out cleanly
+        logout_csrf = client.get("/api/v1/auth/me").json()["csrf_token"]
+        client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": logout_csrf})
+
+        # Ensure superadmin password hash was NOT altered by non-superadmin calls
+        test_db_session.refresh(superadmin)
+        if email == TEST_ADMIN_EMAIL:
+            superadmin_hash_after_own_change = superadmin.password_hash
+        else:
+            assert superadmin.password_hash == superadmin_hash_after_own_change
+

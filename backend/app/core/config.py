@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,30 @@ class Settings(BaseSettings):
     cookie_domain: str = ""
     session_ttl_hours: int = 12
     remember_me_ttl_days: int = 30
+
+    # Login rate limiting and temporary account lockout (G-01)
+    login_max_failed_attempts: int = Field(default=5, ge=1, le=100)
+    login_account_window_minutes: int = Field(default=15, ge=1, le=1440)
+    login_account_lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    login_ip_max_failed_attempts: int = Field(default=20, ge=1, le=1000)
+    login_ip_window_minutes: int = Field(default=15, ge=1, le=1440)
+    login_trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+
+    # Email delivery, invitations, and password reset (G-04)
+    frontend_base_url: str = "http://127.0.0.1:5173"
+    smtp_enabled: bool = False
+    smtp_host: str = ""
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = False
+    smtp_use_ssl: bool = False
+    smtp_from_email: str = "no-reply@stockpilot-dev.com"
+    smtp_from_name: str = "StockPilot AI"
+    invitation_ttl_hours: int = Field(default=72, ge=1, le=720)
+    password_reset_ttl_minutes: int = Field(default=30, ge=5, le=240)
+    password_reset_max_requests: int = Field(default=5, ge=1, le=100)
+    password_reset_window_minutes: int = Field(default=15, ge=1, le=1440)
 
     # Controlled initial seed values (provided via environment, never hardcoded secrets)
     seed_company_name: str = "Northstar Logistics"

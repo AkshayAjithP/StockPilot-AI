@@ -114,6 +114,18 @@ describe("User Management page", () => {
         users = [created, ...users];
         return new Response(JSON.stringify(created), { status: 201 });
       }
+      if (url.includes("/api/v1/users/paginated")) {
+        return new Response(
+          JSON.stringify({
+            items: users,
+            total: users.length,
+            page: 1,
+            page_size: 20,
+            total_pages: users.length ? 1 : 0,
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/api/v1/users")) {
         return new Response(JSON.stringify(users), { status: 200 });
       }
@@ -160,6 +172,18 @@ describe("User Management page", () => {
         }
         if (url.endsWith("/api/v1/users/metadata")) {
           return new Response(JSON.stringify(metadataFixture), { status: 200 });
+        }
+        if (url.includes("/api/v1/users/paginated")) {
+          return new Response(
+            JSON.stringify({
+              items: initialUsers,
+              total: initialUsers.length,
+              page: 1,
+              page_size: 20,
+              total_pages: initialUsers.length ? 1 : 0,
+            }),
+            { status: 200 }
+          );
         }
         if (url.includes("/api/v1/users")) {
           return new Response(JSON.stringify(initialUsers), { status: 200 });
@@ -276,6 +300,19 @@ describe("User Management page", () => {
         }
         if (url.endsWith("/api/v1/users/metadata")) {
           return new Response(JSON.stringify(multiCompanyMetadata), { status: 200 });
+        }
+        if (url.includes("/api/v1/users/paginated")) {
+          const all = [...initialUsers, existingManager];
+          return new Response(
+            JSON.stringify({
+              items: all,
+              total: all.length,
+              page: 1,
+              page_size: 20,
+              total_pages: 1,
+            }),
+            { status: 200 }
+          );
         }
         if (url.includes("/api/v1/users")) {
           return new Response(JSON.stringify([...initialUsers, existingManager]), {

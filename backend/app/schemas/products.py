@@ -94,5 +94,6 @@ class ProductOut(BaseModel):
     unit_of_measure: str
     barcode: str | None = None
     is_active: bool
+    has_image: bool = False
     created_at: datetime
     updated_at: datetime

@@ -11,16 +11,18 @@ import {
 import { ApiError } from "../api/client";
 import {
   createCategoryRequest,
-  listCategoriesRequest,
+  listCategoriesPaginatedRequest,
   updateCategoryRequest,
   updateCategoryStatusRequest,
 } from "../api/categories";
 import { listCompaniesRequest } from "../api/companies";
-import { Button, StatusBadge } from "../components/ui";
+import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
+import { CategoryTreeView } from "../components/categories/CategoryTreeView";
 import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import type { Category } from "../types/categories";
 import type { ManagedCompany } from "../types/companies";
+import { suggestNextCodes } from "../utils/codeSuggestions";
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 
@@ -45,6 +47,10 @@ export function CategoryManagementPage() {
   const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "tree">("list");
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
@@ -76,6 +82,10 @@ export function CategoryManagementPage() {
   }, [isSuperAdmin]);
 
   useEffect(() => {
+    setPage(1);
+  }, [companyFilter]);
+
+  useEffect(() => {
     if (!canManageMasterData) {
       setIsLoading(false);
       return;
@@ -85,10 +95,20 @@ export function CategoryManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listCategoriesRequest(isSuperAdmin ? companyFilter : undefined)
+    listCategoriesPaginatedRequest({
+      company_id: isSuperAdmin ? companyFilter : undefined,
+      page,
+      page_size: pageSize,
+    })
       .then((data) => {
         if (!active) return;
-        setCategories(data);
+        const maxPage = Math.max(1, data.total_pages);
+        if (page > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setCategories(data.items);
+        setTotalItems(data.total);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -105,7 +125,7 @@ export function CategoryManagementPage() {
     return () => {
       active = false;
     };
-  }, [canManageMasterData, isSuperAdmin, companyFilter]);
+  }, [canManageMasterData, isSuperAdmin, companyFilter, page, pageSize]);
 
   const companyNameById = useMemo(
     () => new Map(companies.map((c) => [c.id, c.name])),
@@ -399,15 +419,19 @@ export function CategoryManagementPage() {
                   <label htmlFor="category-code" className="sp-label">
                     Category code
                   </label>
-                  <input
+                  <AutocompleteInput
                     id="category-code"
                     name="code"
-                    type="text"
                     value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value);
+                    onChange={(nextVal) => {
+                      setCode(nextVal);
                       if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
                     }}
+                    suggestions={
+                      formMode === "create"
+                        ? suggestNextCodes("CAT", categories.map((c) => c.code))
+                        : []
+                    }
                     placeholder="CAT-ELEC"
                     className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
                     disabled={isSaving}
@@ -472,7 +496,30 @@ export function CategoryManagementPage() {
               </div>
             </div>
           )}
-          {isLoading ? (
+          <div className="flex items-center gap-2 px-4 pt-3">
+            <Button
+              variant={viewMode === "list" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+            >
+              List View
+            </Button>
+            <Button
+              variant={viewMode === "tree" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setViewMode("tree")}
+            >
+              Tree View
+            </Button>
+          </div>
+          {viewMode === "tree" ? (
+            <div className="p-4">
+              <CategoryTreeView
+                companyId={isSuperAdmin ? companyFilter : undefined}
+                canWrite={canWrite}
+              />
+            </div>
+          ) : isLoading ? (
             <div className="sp-table-state" role="status">
               <Spinner size={20} />
               <span>Loading categories…</span>
@@ -562,6 +609,16 @@ export function CategoryManagementPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </section>

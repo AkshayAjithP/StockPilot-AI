@@ -1,3 +1,7 @@
+export {
+  AutocompleteInput,
+  type AutocompleteInputProps,
+} from "./AutocompleteInput";
 export { BrandMark } from "./BrandMark";
 export { Button, IconButton, type ButtonProps, type IconButtonProps } from "./Button";
 export {

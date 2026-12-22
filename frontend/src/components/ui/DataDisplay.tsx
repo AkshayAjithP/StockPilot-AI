@@ -118,6 +118,8 @@ export interface PaginationProps {
   pageSize: number;
   totalItems: number;
   onPageChange: (nextPage: number) => void;
+  onPageSizeChange?: (nextPageSize: number) => void;
+  pageSizeOptions?: number[];
 }
 
 export function Pagination({
@@ -125,9 +127,11 @@ export function Pagination({
   pageSize,
   totalItems,
   onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [10, 20, 50],
 }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  if (totalItems <= pageSize) {
+  if (totalItems === 0 || (!onPageSizeChange && totalItems <= pageSize)) {
     return null;
   }
   const start = (page - 1) * pageSize + 1;
@@ -135,10 +139,29 @@ export function Pagination({
 
   return (
     <div className="sp-pagination">
-      <span>
-        Showing <strong>{start}</strong>–<strong>{end}</strong> of{" "}
-        <strong>{totalItems}</strong>
-      </span>
+      <div className="flex items-center gap-3 flex-wrap">
+        <span>
+          Showing <strong>{start}</strong>–<strong>{end}</strong> of{" "}
+          <strong>{totalItems}</strong>
+        </span>
+        {onPageSizeChange ? (
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <span>Rows</span>
+            <select
+              aria-label="Rows per page"
+              className="sp-select sp-select-sm"
+              value={pageSize}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            >
+              {pageSizeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
       <div className="sp-pagination-controls">
         <Button
           variant="secondary"

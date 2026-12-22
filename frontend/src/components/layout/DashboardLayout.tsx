@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { NAV_ITEMS } from "../../config/navigation";
 import { useAuth } from "../../context/AuthContext";
+import { WarehouseProvider } from "../../context/WarehouseContext";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 
@@ -31,6 +32,7 @@ export function DashboardLayout() {
   }
 
   return (
+    <WarehouseProvider>
     <div className="sp-shell">
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -50,5 +52,6 @@ export function DashboardLayout() {
         </main>
       </div>
     </div>
+    </WarehouseProvider>
   );
 }

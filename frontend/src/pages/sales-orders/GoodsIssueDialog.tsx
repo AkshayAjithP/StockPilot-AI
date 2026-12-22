@@ -9,6 +9,9 @@ interface DraftIssueLine {
   so_line_id: string;
   issued_qty: string;
   remarks: string;
+  batch_number: string;
+  serial_numbers: string;
+  bin_id: string;
 }
 
 interface GoodsIssueDialogProps {
@@ -33,7 +36,7 @@ export function GoodsIssueDialog({ isOpen, onClose, so, onPosted }: GoodsIssueDi
     setError(null);
     setNotes("");
     setShowConfirm(false);
-    setDrafts(so.lines.map((ln) => ({ so_line_id: ln.id, issued_qty: "0", remarks: "" })));
+    setDrafts(so.lines.map((ln) => ({ so_line_id: ln.id, issued_qty: "0", remarks: "", batch_number: "", serial_numbers: "", bin_id: "" })));
   }, [isOpen, so]);
 
   if (!so) return null;
@@ -72,6 +75,11 @@ export function GoodsIssueDialog({ isOpen, onClose, so, onPosted }: GoodsIssueDi
             sales_order_line_id: d.so_line_id,
             issued_qty: d.issued_qty.trim(),
             remarks: d.remarks.trim() || null,
+            batch_number: d.batch_number.trim() || null,
+            serial_numbers: d.serial_numbers.trim()
+              ? d.serial_numbers.split(",").map((s) => s.trim()).filter(Boolean)
+              : null,
+            bin_id: d.bin_id.trim() || null,
           })),
         },
         idemRef.current

@@ -175,6 +175,11 @@ export interface GoodsReceiptLineInput {
   rejected_qty: string;
   rejection_reason?: string | null;
   remarks?: string | null;
+  batch_number?: string | null;
+  manufacturing_date?: string | null;
+  expiry_date?: string | null;
+  serial_numbers?: string[] | null;
+  bin_id?: string | null;
 }
 
 export interface GoodsReceiptCreatePayload {

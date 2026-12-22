@@ -36,6 +36,41 @@ def list_customers_endpoint(
     return list_customers(db, company_id=scoped_company_id, search=search, is_active=is_active)  # type: ignore[return-value]
 
 
+@router.get("/paginated")
+def list_customers_paginated_endpoint(
+    company_id: uuid.UUID | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=200),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="name"),
+    sort_dir: str = Query(default="asc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    auth_session: AuthenticatedSession = Depends(require_customer_reader),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.customer_service import list_customers_paginated
+
+    scoped_company_id = resolve_list_company_id(auth_session.user, company_id)
+    rows, total, total_pages = list_customers_paginated(
+        db,
+        company_id=scoped_company_id,
+        search=search,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+    return PaginatedResult[CustomerOut](
+        items=[CustomerOut.model_validate(c) for c in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
 @router.get("/{customer_id}", response_model=CustomerOut)
 def get_customer_endpoint(
     customer_id: uuid.UUID,
@@ -58,7 +93,9 @@ def create_customer_endpoint(
 ) -> CustomerOut:
     target_company_id = resolve_create_company_id(db, auth_session.user, payload.company_id)
     try:
-        return create_customer(db, company_id=target_company_id, payload=payload)  # type: ignore[return-value]
+        return create_customer(
+            db, company_id=target_company_id, payload=payload, actor=auth_session.user
+        )  # type: ignore[return-value]
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
@@ -72,7 +109,13 @@ def update_customer_endpoint(
 ) -> CustomerOut:
     scoped_company_id = resolve_list_company_id(auth_session.user, None)
     try:
-        return update_customer(db, customer_id=customer_id, company_id=scoped_company_id, payload=payload)  # type: ignore[return-value]
+        return update_customer(
+            db,
+            customer_id=customer_id,
+            company_id=scoped_company_id,
+            payload=payload,
+            actor=auth_session.user,
+        )  # type: ignore[return-value]
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
@@ -87,7 +130,11 @@ def update_customer_status_endpoint(
     scoped_company_id = resolve_list_company_id(auth_session.user, None)
     try:
         return update_customer_status(
-            db, customer_id=customer_id, company_id=scoped_company_id, is_active=payload.is_active
+            db,
+            customer_id=customer_id,
+            company_id=scoped_company_id,
+            is_active=payload.is_active,
+            actor=auth_session.user,
         )  # type: ignore[return-value]
     except CustomerError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

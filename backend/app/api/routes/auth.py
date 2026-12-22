@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
@@ -5,13 +7,18 @@ from app.api.deps import get_current_session, verify_csrf_for_session
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.schemas.auth import (
+    ActiveSessionOut,
+    ActiveSessionsListResponse,
     AuthResponse,
     ChangePasswordRequest,
     LoginRequest,
     MessageResponse,
+    RevokeOtherSessionsResponse,
+    RevokeSessionResponse,
     UpdateUsernameRequest,
     UserOut,
 )
+from app.services.audit_service import record_audit_event, record_audit_event_safe
 from app.services.auth_service import (
     AuthenticatedSession,
     AuthenticationError,
@@ -20,8 +27,20 @@ from app.services.auth_service import (
     authenticate_user,
     change_user_password,
     create_session,
+    list_active_user_sessions,
+    parse_user_agent,
+    revoke_other_user_sessions,
     revoke_session,
+    revoke_user_session_by_id,
     update_user_username,
+)
+from app.services.login_throttle_service import (
+    THROTTLE_ERROR_MESSAGE,
+    ThrottleUnavailableError,
+    check_login_throttle,
+    clear_account_throttle,
+    record_failed_login,
+    resolve_client_ip,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -80,16 +99,83 @@ def login(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
+    client_ip = resolve_client_ip(request, settings)
+
+    try:
+        throttle_status = check_login_throttle(
+            db,
+            email=payload.email,
+            client_ip=client_ip,
+        )
+    except ThrottleUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is temporarily unavailable.",
+        ) from exc
+
+    if not throttle_status.allowed:
+        record_audit_event_safe(
+            db,
+            action="auth.login.throttled",
+            entity_type="session",
+            outcome="FAILURE",
+            actor_email=payload.email,
+            metadata={"reason": "rate_limited", "retry_after_seconds": throttle_status.retry_after_seconds},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=THROTTLE_ERROR_MESSAGE,
+            headers={"Retry-After": str(throttle_status.retry_after_seconds)},
+        )
+
     try:
         user = authenticate_user(db, payload.email, payload.password)
     except AuthenticationError as exc:
+        try:
+            updated_throttle = record_failed_login(
+                db,
+                email=payload.email,
+                client_ip=client_ip,
+                settings=settings,
+            )
+        except ThrottleUnavailableError as throttle_exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication service is temporarily unavailable.",
+            ) from throttle_exc
+
+        if not updated_throttle.allowed:
+            record_audit_event_safe(
+                db,
+                action="auth.login.throttled",
+                entity_type="session",
+                outcome="FAILURE",
+                actor_email=payload.email,
+                metadata={"reason": "threshold_reached", "retry_after_seconds": updated_throttle.retry_after_seconds},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=THROTTLE_ERROR_MESSAGE,
+                headers={"Retry-After": str(updated_throttle.retry_after_seconds)},
+            ) from exc
+
+        record_audit_event_safe(
+            db,
+            action="auth.login.failed",
+            entity_type="session",
+            outcome="FAILURE",
+            actor_email=payload.email,
+            metadata={"reason": "invalid_credentials"},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
         ) from exc
 
+    clear_account_throttle(db, email=payload.email)
+
     user_agent = request.headers.get("user-agent")
-    ip_address = request.client.host if request.client else None
+    ip_address = client_ip if client_ip != "unknown" else None
 
     issued = create_session(
         db,
@@ -106,6 +192,16 @@ def login(
         csrf_token=issued.session.csrf_token,
         max_age_seconds=issued.max_age_seconds if payload.remember_me else None,
         settings=settings,
+    )
+
+    record_audit_event_safe(
+        db,
+        action="auth.login.succeeded",
+        entity_type="session",
+        entity_id=issued.session.id,
+        entity_label=issued.user.email,
+        actor=issued.user,
+        metadata={"remember_me": payload.remember_me},
     )
 
     return AuthResponse(
@@ -132,6 +228,14 @@ def logout(
     settings: Settings = Depends(get_settings),
 ) -> MessageResponse:
     revoke_session(db, auth_session.session)
+    record_audit_event_safe(
+        db,
+        action="auth.logout",
+        entity_type="session",
+        entity_id=auth_session.session.id,
+        entity_label=auth_session.user.email,
+        actor=auth_session.user,
+    )
     _clear_auth_cookies(response, settings)
     return MessageResponse(message="Signed out successfully.")
 
@@ -153,6 +257,16 @@ def update_username(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+
+    record_audit_event_safe(
+        db,
+        action="auth.username.updated",
+        entity_type="user",
+        entity_id=updated_user.id,
+        entity_label=updated_user.email,
+        actor=updated_user,
+        changes={"email": updated_user.email},
+    )
 
     return AuthResponse(
         user=UserOut.model_validate(updated_user),
@@ -176,12 +290,143 @@ def change_password(
             new_password=payload.new_password,
         )
     except InvalidPasswordError as exc:
+        record_audit_event_safe(
+            db,
+            action="auth.password.changed",
+            entity_type="user",
+            entity_id=auth_session.user.id,
+            entity_label=auth_session.user.email,
+            actor=auth_session.user,
+            outcome="FAILURE",
+            metadata={"reason": "invalid_current_password"},
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
+    record_audit_event(
+        db,
+        action="auth.password.changed",
+        entity_type="user",
+        entity_id=auth_session.user.id,
+        entity_label=auth_session.user.email,
+        actor=auth_session.user,
+        metadata={"sessions_revoked": True},
+    )
+    db.commit()
     _clear_auth_cookies(response, settings)
     return MessageResponse(
         message="Password updated successfully. All active sessions have been revoked. Please sign in again."
+    )
+
+
+@router.get("/sessions", response_model=ActiveSessionsListResponse)
+def list_sessions(
+    auth_session: AuthenticatedSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+) -> ActiveSessionsListResponse:
+    rows = list_active_user_sessions(db, user_id=auth_session.user.id)
+    current_id = auth_session.session.id
+    items: list[ActiveSessionOut] = []
+    for sess in rows:
+        browser, platform, description = parse_user_agent(sess.user_agent)
+        items.append(
+            ActiveSessionOut(
+                id=sess.id,
+                is_current=(sess.id == current_id),
+                created_at=sess.created_at,
+                last_activity_at=sess.last_activity_at,
+                expires_at=sess.expires_at,
+                remember_me=sess.remember_me,
+                browser=browser,
+                platform=platform,
+                device_description=description,
+                ip_address=sess.ip_address,
+            )
+        )
+    # Current session always appears first
+    items.sort(key=lambda s: (not s.is_current, -(s.last_activity_at or s.created_at).timestamp()))
+    return ActiveSessionsListResponse(sessions=items, total=len(items))
+
+
+@router.post("/sessions/revoke-others", response_model=RevokeOtherSessionsResponse)
+def revoke_other_sessions(
+    auth_session: AuthenticatedSession = Depends(verify_csrf_for_session),
+    db: Session = Depends(get_db),
+) -> RevokeOtherSessionsResponse:
+    revoked_count = revoke_other_user_sessions(
+        db,
+        user_id=auth_session.user.id,
+        current_session_id=auth_session.session.id,
+        commit=False,
+    )
+    record_audit_event(
+        db,
+        action="auth.other_sessions_revoked",
+        entity_type="session",
+        entity_label=auth_session.user.email,
+        actor=auth_session.user,
+        metadata={"revoked_count": revoked_count},
+        commit=False,
+    )
+    db.commit()
+    return RevokeOtherSessionsResponse(
+        message=(
+            f"Revoked {revoked_count} other active session{'s' if revoked_count != 1 else ''}."
+            if revoked_count > 0
+            else "No other active sessions to revoke."
+        ),
+        revoked_count=revoked_count,
+    )
+
+
+@router.delete("/sessions/{session_id}", response_model=RevokeSessionResponse)
+def revoke_one_session(
+    session_id: uuid.UUID,
+    response: Response,
+    auth_session: AuthenticatedSession = Depends(verify_csrf_for_session),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RevokeSessionResponse:
+    is_current = session_id == auth_session.session.id
+    revoked = revoke_user_session_by_id(
+        db,
+        user_id=auth_session.user.id,
+        session_id=session_id,
+        commit=False,
+    )
+    if revoked is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Active session not found.",
+        )
+
+    browser, platform, description = parse_user_agent(revoked.user_agent)
+    record_audit_event(
+        db,
+        action="auth.current_session_revoked" if is_current else "auth.session_revoked",
+        entity_type="session",
+        entity_label=auth_session.user.email,
+        actor=auth_session.user,
+        metadata={
+            "revoked_current": is_current,
+            "device": description,
+            "browser": browser,
+            "platform": platform,
+        },
+        commit=False,
+    )
+    db.commit()
+
+    if is_current:
+        _clear_auth_cookies(response, settings)
+        return RevokeSessionResponse(
+            message="Current session revoked. You have been signed out.",
+            revoked_current=True,
+        )
+
+    return RevokeSessionResponse(
+        message="Session revoked successfully.",
+        revoked_current=False,
     )

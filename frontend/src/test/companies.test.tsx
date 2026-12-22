@@ -113,6 +113,18 @@ describe("Company Management page", () => {
       if (url.endsWith(`/api/v1/companies/${createdCompany.id}`) && method === "GET") {
         return new Response(JSON.stringify(updatedCompany), { status: 200 });
       }
+      if (url.includes("/api/v1/companies/paginated") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: currentList,
+            total: currentList.length,
+            page: 1,
+            page_size: 20,
+            total_pages: currentList.length ? 1 : 0,
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/api/v1/companies") && method === "GET") {
         return new Response(JSON.stringify(currentList), { status: 200 });
       }
@@ -211,6 +223,18 @@ describe("Company Management page", () => {
       const method = init?.method ?? "GET";
       if (url.includes("/api/v1/auth/me")) {
         return new Response(JSON.stringify(superAdminAuth), { status: 200 });
+      }
+      if (url.includes("/api/v1/companies/paginated") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: currentList,
+            total: currentList.length,
+            page: 1,
+            page_size: 20,
+            total_pages: currentList.length ? 1 : 0,
+          }),
+          { status: 200 }
+        );
       }
       if (url.includes("/api/v1/companies") && method === "GET") {
         return new Response(JSON.stringify(currentList), { status: 200 });

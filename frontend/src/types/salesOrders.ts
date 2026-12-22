@@ -183,6 +183,9 @@ export interface GoodsIssueLineInput {
   sales_order_line_id: string;
   issued_qty: string;
   remarks?: string | null;
+  batch_number?: string | null;
+  serial_numbers?: string[] | null;
+  bin_id?: string | null;
 }
 
 export interface GoodsIssueCreatePayload {

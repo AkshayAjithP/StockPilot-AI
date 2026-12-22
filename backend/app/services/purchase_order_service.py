@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.services.audit_service import record_audit_event
 from app.models import (
     Company,
     GoodsReceipt,
@@ -46,6 +47,7 @@ from app.schemas.purchase_orders import (
     PurchaseOrderListItemOut,
     PurchaseOrderUpdateIn,
 )
+from app.services.company_settings_service import get_effective_company_defaults
 from app.services.inventory_service import (
     _compute_fingerprint,
     _ensure_utc,
@@ -173,11 +175,12 @@ def _next_sequence_number(db: Session, company_id: uuid.UUID, *, kind: str) -> s
     seq = db.execute(lock_stmt).scalar_one()
 
     if kind == "PO":
+        defaults = get_effective_company_defaults(db, company_id)
         num = seq.po_next_number
         seq.po_next_number = num + 1
         seq.updated_at = now
         db.flush()
-        return f"PO-{num:06d}"
+        return f"{defaults.purchase_order_prefix}-{num:06d}"
     num = seq.grn_next_number
     seq.grn_next_number = num + 1
     seq.updated_at = now
@@ -581,7 +584,10 @@ def create_purchase_order(
             po_number=po_number,
             po_date=payload.po_date,
             expected_delivery_date=payload.expected_delivery_date,
-            currency_code=payload.currency_code,
+            currency_code=(
+                payload.currency_code
+                or get_effective_company_defaults(db, company_id).base_currency
+            ),
             status="DRAFT",
             notes=payload.notes.strip() if payload.notes else None,
             terms=payload.terms.strip() if payload.terms else None,
@@ -613,8 +619,27 @@ def create_purchase_order(
             actor_id=actor.id,
             remarks=f"Created draft PO {po_number}.",
         )
+        record_audit_event(
+            db,
+            action="purchase_order.created",
+            entity_type="purchase_order",
+            entity_id=po.id,
+            entity_label=po.po_number,
+            actor=actor,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            changes={"after": {"status": po.status, "grand_total": str(po.grand_total)}},
+            metadata={"po_number": po.po_number, "line_count": len(prepared_lines)},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise POConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise POConflictError("Could not create purchase order due to a database constraint conflict.") from exc
 
@@ -709,8 +734,27 @@ def update_draft_purchase_order(
             actor_id=actor.id,
             remarks="Updated draft purchase order.",
         )
+        record_audit_event(
+            db,
+            action="purchase_order.updated",
+            entity_type="purchase_order",
+            entity_id=po.id,
+            entity_label=po.po_number,
+            actor=actor,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            changes={"after": {"status": po.status, "grand_total": str(po.grand_total)}},
+            metadata={"po_number": po.po_number},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise POConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise POConflictError("Could not update purchase order due to a constraint conflict.") from exc
 
@@ -755,6 +799,19 @@ def submit_purchase_order(
         to_status="SUBMITTED",
         actor_id=actor.id,
         remarks=remarks or "Submitted for approval.",
+    )
+    record_audit_event(
+        db,
+        action="purchase_order.submitted",
+        entity_type="purchase_order",
+        entity_id=po.id,
+        entity_label=po.po_number,
+        actor=actor,
+        company_id=po.company_id,
+        warehouse_id=po.warehouse_id,
+        changes={"before": {"status": "DRAFT"}, "after": {"status": "SUBMITTED"}},
+        metadata={"po_number": po.po_number, "remarks": remarks},
+        commit=False,
     )
     db.commit()
     loaded = db.execute(_po_detail_query(po.id)).unique().scalar_one()
@@ -826,8 +883,40 @@ def approve_purchase_order(
             actor_id=actor.id,
             remarks=remarks or "Approved purchase order and reserved incoming quantity.",
         )
+        from app.services.notification_service import create_notification
+        create_notification(
+            db,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            event_type="PO_STATUS",
+            severity="INFO",
+            title=f"Purchase Order approved: {po.po_number}",
+            message=f"Purchase Order {po.po_number} is approved and ready for goods receipt.",
+            entity_type="purchase_order",
+            entity_id=po.id,
+            dedupe_key=f"po_approved:{po.id}",
+        )
+        record_audit_event(
+            db,
+            action="purchase_order.approved",
+            entity_type="purchase_order",
+            entity_id=po.id,
+            entity_label=po.po_number,
+            actor=actor,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            changes={"before": {"status": "SUBMITTED"}, "after": {"status": "APPROVED"}},
+            metadata={"po_number": po.po_number, "remarks": remarks},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise POConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise POConflictError("Could not approve purchase order due to a database constraint conflict.") from exc
 
@@ -903,8 +992,27 @@ def cancel_purchase_order(
             actor_id=actor.id,
             remarks=reason.strip(),
         )
+        record_audit_event(
+            db,
+            action="purchase_order.cancelled",
+            entity_type="purchase_order",
+            entity_id=po.id,
+            entity_label=po.po_number,
+            actor=actor,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            changes={"before": {"status": prev_status}, "after": {"status": "CANCELLED"}},
+            metadata={"po_number": po.po_number, "reason": reason.strip()},
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise POConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         raise POConflictError("Could not cancel purchase order due to a database constraint conflict.") from exc
 
@@ -1009,6 +1117,7 @@ def post_goods_receipt(
     seen_line_ids: set[uuid.UUID] = set()
     over_receiving_detected = False
     validated_lines: list[tuple[PurchaseOrderLine, Decimal, Decimal, str | None, str | None]] = []
+    tracking_by_po_line: dict[uuid.UUID, GoodsReceiptLineIn] = {}
 
     for req_ln in payload.lines:
         if req_ln.purchase_order_line_id in seen_line_ids:
@@ -1057,6 +1166,7 @@ def post_goods_receipt(
                 req_ln.remarks.strip() if req_ln.remarks else None,
             )
         )
+        tracking_by_po_line[po_line.id] = req_ln
 
     override_used = False
     if over_receiving_detected:
@@ -1148,6 +1258,67 @@ def post_goods_receipt(
                 db.add(ledger_entry)
                 db.flush()
                 ledger_entry_id = ledger_entry.id
+                from app.services.valuation_service import apply_incoming_cost
+                apply_incoming_cost(
+                    db,
+                    company_id=po.company_id,
+                    warehouse_id=po.warehouse_id,
+                    product_id=po_line.product_id,
+                    existing_qty=prev_on_hand,
+                    received_qty=accepted,
+                    unit_cost=po_line.unit_price,
+                    movement_type="PURCHASE_RECEIPT",
+                    stock_ledger_entry_id=ledger_entry.id,
+                    source_reference=receipt_number,
+                    idempotency_key=f"val:grn:{receipt.id}:{po_line.id}",
+                    actor=actor,
+                    currency=po.currency_code,
+                )
+
+            req_tr = tracking_by_po_line.get(po_line.id)
+            tr_batch_num = req_tr.batch_number.strip().upper() if req_tr and req_tr.batch_number and req_tr.batch_number.strip() else None
+            tr_mfg = req_tr.manufacturing_date if req_tr else None
+            tr_exp = req_tr.expiry_date if req_tr else None
+            tr_serials = req_tr.serial_numbers if req_tr else None
+            tr_bin_id = req_tr.bin_id if req_tr else None
+            if accepted > ZERO4 and (tr_batch_num or tr_serials or tr_bin_id):
+                from app.services.tracking_integration_service import (
+                    allocate_to_bin,
+                    dump_serials_json,
+                    receive_into_batch,
+                    receive_serials,
+                )
+                batch_obj = receive_into_batch(
+                    db,
+                    company_id=po.company_id,
+                    warehouse_id=po.warehouse_id,
+                    product_id=po_line.product_id,
+                    qty=accepted,
+                    batch_number=tr_batch_num,
+                    manufacturing_date=tr_mfg,
+                    expiry_date=tr_exp,
+                )
+                if tr_serials:
+                    receive_serials(
+                        db,
+                        company_id=po.company_id,
+                        warehouse_id=po.warehouse_id,
+                        product_id=po_line.product_id,
+                        serial_numbers=tr_serials,
+                        batch_id=batch_obj.id if batch_obj is not None else None,
+                    )
+                if tr_bin_id is not None:
+                    allocate_to_bin(
+                        db,
+                        company_id=po.company_id,
+                        warehouse_id=po.warehouse_id,
+                        bin_id=tr_bin_id,
+                        product_id=po_line.product_id,
+                        qty=accepted,
+                    )
+                tr_serials_json = dump_serials_json(tr_serials)
+            else:
+                tr_serials_json = None
 
             db.add(
                 GoodsReceiptLine(
@@ -1161,6 +1332,11 @@ def post_goods_receipt(
                     rejection_reason=rej_reason,
                     remarks=remarks,
                     ledger_entry_id=ledger_entry_id,
+                    batch_number=tr_batch_num,
+                    manufacturing_date=tr_mfg,
+                    expiry_date=tr_exp,
+                    serial_numbers_json=tr_serials_json,
+                    bin_id=tr_bin_id,
                 )
             )
 
@@ -1189,8 +1365,32 @@ def post_goods_receipt(
             remarks=f"Posted Goods Receipt {receipt_number}"
             + (" (with over-receive override)." if override_used else "."),
         )
+        record_audit_event(
+            db,
+            action="goods_receipt.posted",
+            entity_type="goods_receipt",
+            entity_id=receipt.id,
+            entity_label=receipt_number,
+            actor=actor,
+            company_id=po.company_id,
+            warehouse_id=po.warehouse_id,
+            changes={"before": {"po_status": prev_status}, "after": {"po_status": po.status}},
+            metadata={
+                "po_id": str(po.id),
+                "po_number": po.po_number,
+                "receipt_number": receipt_number,
+                "over_receive_override": override_used,
+            },
+            commit=False,
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise POConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         if idem_key is not None:
             replay = _find_goods_receipt_replay(

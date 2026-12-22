@@ -124,14 +124,16 @@ class PurchaseOrderCreateIn(BaseModel):
     warehouse_id: uuid.UUID
     po_date: date
     expected_delivery_date: date | None = None
-    currency_code: str = Field(default="INR", min_length=3, max_length=3)
+    currency_code: str | None = Field(default=None, min_length=3, max_length=3)
     notes: str | None = Field(default=None, max_length=2000)
     terms: str | None = Field(default=None, max_length=2000)
     lines: list[PurchaseOrderLineIn] = Field(min_length=1, max_length=200)
 
     @field_validator("currency_code")
     @classmethod
-    def _val_currency(cls, v: str) -> str:
+    def _val_currency(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         cleaned = v.strip().upper()
         if len(cleaned) != 3 or not cleaned.isalpha():
             raise ValueError("currency_code must be a 3-letter ISO currency code.")
@@ -181,6 +183,11 @@ class GoodsReceiptLineIn(BaseModel):
     rejected_qty: Decimal | str | int = Decimal("0")
     rejection_reason: str | None = Field(default=None, max_length=1000)
     remarks: str | None = Field(default=None, max_length=1000)
+    batch_number: str | None = Field(default=None, max_length=80)
+    manufacturing_date: date | None = None
+    expiry_date: date | None = None
+    serial_numbers: list[str] | None = None
+    bin_id: uuid.UUID | None = None
 
     @field_validator("accepted_qty")
     @classmethod

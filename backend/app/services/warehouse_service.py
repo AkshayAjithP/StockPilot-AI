@@ -25,8 +25,58 @@ def list_company_warehouses(
         stmt = stmt.where(Warehouse.company_id == company_id)
     if warehouse_ids is not None:
         stmt = stmt.where(Warehouse.id.in_(warehouse_ids))
-    stmt = stmt.order_by(Warehouse.created_at.desc(), Warehouse.code.asc())
+    stmt = stmt.order_by(Warehouse.created_at.desc(), Warehouse.code.asc(), Warehouse.id.asc())
     return list(db.execute(stmt).scalars().all())
+
+
+def list_company_warehouses_paginated(
+    db: Session,
+    company_id: uuid.UUID | None = None,
+    *,
+    warehouse_ids: list[uuid.UUID] | None = None,
+    search: str | None = None,
+    is_active: bool | None = None,
+    sort_by: str = "created_at",
+    sort_dir: str = "desc",
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[Warehouse], int, int]:
+    from sqlalchemy import or_
+    from app.schemas.pagination import paginate_scalars
+
+    if warehouse_ids is not None and len(warehouse_ids) == 0:
+        return [], 0, 0
+    stmt = select(Warehouse)
+    if company_id is not None:
+        stmt = stmt.where(Warehouse.company_id == company_id)
+    if warehouse_ids is not None:
+        stmt = stmt.where(Warehouse.id.in_(warehouse_ids))
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Warehouse.name.ilike(pattern),
+                Warehouse.code.ilike(pattern),
+                Warehouse.city.ilike(pattern),
+            )
+        )
+    if is_active is not None:
+        stmt = stmt.where(Warehouse.is_active == is_active)
+
+    col_map = {
+        "name": Warehouse.name,
+        "code": Warehouse.code,
+        "created_at": Warehouse.created_at,
+    }
+    col = col_map.get(sort_by, Warehouse.created_at)
+    primary = col.asc() if sort_dir == "asc" else col.desc()
+    return paginate_scalars(
+        db,
+        stmt,
+        page=page,
+        page_size=page_size,
+        order_by_clauses=(primary, Warehouse.code.asc(), Warehouse.id.asc()),
+    )
 
 
 def get_warehouse_for_actor(

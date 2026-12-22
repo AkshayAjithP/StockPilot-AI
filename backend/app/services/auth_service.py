@@ -28,6 +28,68 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+_ACTIVITY_UPDATE_INTERVAL = timedelta(minutes=5)
+
+
+def parse_user_agent(user_agent: str | None) -> tuple[str, str, str]:
+    """Safely derive (browser, platform, device_description) without trusting client labels."""
+    if not user_agent or not user_agent.strip():
+        return "Unknown browser", "Unknown OS", "Unknown device"
+
+    ua = user_agent[:512]
+    ua_lower = ua.lower()
+
+    # Browser detection (order matters because Edge/Opera include Chrome/Safari)
+    if "edg/" in ua_lower or "edge/" in ua_lower:
+        browser = "Microsoft Edge"
+    elif "opr/" in ua_lower or "opera/" in ua_lower:
+        browser = "Opera"
+    elif "firefox/" in ua_lower:
+        browser = "Firefox"
+    elif "chrome/" in ua_lower or "crios/" in ua_lower:
+        browser = "Chrome"
+    elif "safari/" in ua_lower:
+        browser = "Safari"
+    elif "curl/" in ua_lower:
+        browser = "cURL"
+    elif "python" in ua_lower or "httpx" in ua_lower:
+        browser = "HTTP Client"
+    else:
+        browser = "Unknown browser"
+
+    # Platform detection
+    if "iphone" in ua_lower:
+        platform = "iOS"
+        device = "iPhone"
+    elif "ipad" in ua_lower:
+        platform = "iPadOS"
+        device = "iPad"
+    elif "android" in ua_lower:
+        platform = "Android"
+        device = "Android device"
+    elif "mac os x" in ua_lower or "macintosh" in ua_lower:
+        platform = "macOS"
+        device = "Mac"
+    elif "windows" in ua_lower:
+        platform = "Windows"
+        device = "Windows PC"
+    elif "linux" in ua_lower:
+        platform = "Linux"
+        device = "Linux device"
+    else:
+        platform = "Unknown OS"
+        device = "Unknown device"
+
+    if browser != "Unknown browser" and device != "Unknown device":
+        description = f"{browser} on {device}"
+    elif browser != "Unknown browser":
+        description = browser
+    else:
+        description = device
+
+    return browser, platform, description
+
+
 class AuthenticationError(Exception):
     """Raised when credentials or session validation fail."""
 
@@ -96,7 +158,8 @@ def create_session(
         if remember_me
         else timedelta(hours=settings.session_ttl_hours)
     )
-    expires_at = _utc_now() + ttl
+    now = _utc_now()
+    expires_at = now + ttl
 
     session = UserSession(
         user_id=user.id,
@@ -104,6 +167,8 @@ def create_session(
         csrf_token=csrf_token,
         remember_me=remember_me,
         expires_at=expires_at,
+        created_at=now,
+        last_activity_at=now,
         user_agent=user_agent[:512] if user_agent else None,
         ip_address=ip_address[:64] if ip_address else None,
     )
@@ -137,7 +202,8 @@ def get_active_session(db: Session, raw_token: str | None) -> AuthenticatedSessi
         return None
     if session.revoked_at is not None:
         return None
-    if _ensure_utc(session.expires_at) <= _utc_now():
+    now = _utc_now()
+    if _ensure_utc(session.expires_at) <= now:
         return None
     if not session.user.is_active:
         return None
@@ -145,6 +211,20 @@ def get_active_session(db: Session, raw_token: str | None) -> AuthenticatedSessi
         session.user.company is None or not session.user.company.is_active
     ):
         return None
+
+    # Throttled activity update — never extends expires_at and avoids writing on every request.
+    if (
+        session.last_activity_at is None
+        or (now - _ensure_utc(session.last_activity_at)) >= _ACTIVITY_UPDATE_INTERVAL
+    ):
+        db.execute(
+            update(UserSession)
+            .where(UserSession.id == session.id, UserSession.revoked_at.is_(None))
+            .values(last_activity_at=now)
+        )
+        db.commit()
+        session.last_activity_at = now
+
     return AuthenticatedSession(user=session.user, session=session)
 
 
@@ -161,6 +241,86 @@ def revoke_all_user_sessions(db: Session, user_id: uuid.UUID, *, commit: bool = 
         update(UserSession)
         .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
         .values(revoked_at=_utc_now())
+    )
+    if commit:
+        db.commit()
+    return int(result.rowcount or 0)
+
+
+def list_active_user_sessions(db: Session, *, user_id: uuid.UUID) -> list[UserSession]:
+    """Return active, non-expired sessions for the given user, newest first."""
+    now = _utc_now()
+    stmt = (
+        select(UserSession)
+        .where(
+            UserSession.user_id == user_id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+        )
+        .order_by(UserSession.last_activity_at.desc().nulls_last(), UserSession.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+def revoke_user_session_by_id(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    commit: bool = False,
+) -> UserSession | None:
+    """Atomically revoke one active session belonging to the given user.
+
+    Returns the session if it was active and belonged to the user, else None.
+    Never exposes whether another user's session ID exists.
+    """
+    now = _utc_now()
+    session = db.execute(
+        select(UserSession).where(
+            UserSession.id == session_id,
+            UserSession.user_id == user_id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+        )
+    ).scalar_one_or_none()
+    if session is None:
+        return None
+
+    result = db.execute(
+        update(UserSession)
+        .where(
+            UserSession.id == session_id,
+            UserSession.user_id == user_id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    if int(result.rowcount or 0) == 0:
+        return None
+    session.revoked_at = now
+    if commit:
+        db.commit()
+    return session
+
+
+def revoke_other_user_sessions(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    current_session_id: uuid.UUID,
+    commit: bool = False,
+) -> int:
+    """Atomically revoke all other active sessions for the given user, preserving current session."""
+    now = _utc_now()
+    result = db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user_id,
+            UserSession.id != current_session_id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+        )
+        .values(revoked_at=now)
     )
     if commit:
         db.commit()

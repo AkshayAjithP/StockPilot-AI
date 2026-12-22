@@ -407,6 +407,11 @@ class GoodsIssueLine(Base):
     ledger_entry_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("stock_ledger.id", ondelete="RESTRICT"), nullable=True
     )
+    batch_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    serial_numbers_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("warehouse_bins.id", ondelete="SET NULL"), nullable=True
+    )
 
     goods_issue: Mapped["GoodsIssue"] = relationship(
         "GoodsIssue",

@@ -71,3 +71,31 @@ class AuthResponse(BaseModel):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+class ActiveSessionOut(BaseModel):
+    id: uuid.UUID
+    is_current: bool
+    created_at: datetime
+    last_activity_at: datetime | None = None
+    expires_at: datetime
+    remember_me: bool
+    browser: str
+    platform: str
+    device_description: str
+    ip_address: str | None = None
+
+
+class ActiveSessionsListResponse(BaseModel):
+    sessions: list[ActiveSessionOut]
+    total: int
+
+
+class RevokeSessionResponse(BaseModel):
+    message: str
+    revoked_current: bool
+
+
+class RevokeOtherSessionsResponse(BaseModel):
+    message: str
+    revoked_count: int

@@ -52,6 +52,42 @@ def list_products(
     return [ProductOut.model_validate(p) for p in products]
 
 
+@router.get("/paginated")
+def list_products_paginated(
+    search: str | None = Query(default=None, max_length=200),
+    category_id: uuid.UUID | None = Query(default=None),
+    company_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    auth_session: AuthenticatedSession = Depends(require_master_data_reader),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.product_service import list_company_products_paginated
+
+    rows, total, total_pages = list_company_products_paginated(
+        db,
+        resolve_list_company_id(auth_session.user, company_id),
+        search=search,
+        category_id=category_id,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+    return PaginatedResult[ProductOut](
+        items=[ProductOut.model_validate(p) for p in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
 @router.get("/{product_id}", response_model=ProductOut)
 def get_product(
     product_id: uuid.UUID,
@@ -91,6 +127,7 @@ def create_product(
             description=payload.description,
             unit_of_measure=payload.unit_of_measure,
             barcode=payload.barcode,
+            actor=auth_session.user,
         )
     except InvalidCategoryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -118,6 +155,7 @@ def update_product(
             description=payload.description,
             unit_of_measure=payload.unit_of_measure,
             barcode=payload.barcode,
+            actor=auth_session.user,
         )
     except ProductNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -163,6 +201,7 @@ def update_product_status(
             company_id=resolve_target_company_id(auth_session.user),
             product_id=product_id,
             is_active=payload.is_active,
+            actor=auth_session.user,
         )
     except ProductNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

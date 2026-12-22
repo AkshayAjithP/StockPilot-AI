@@ -56,6 +56,18 @@ describe("Read-only RBAC for Warehouse Manager and Warehouse Staff", () => {
         if (url.endsWith("/api/v1/auth/me")) {
           return new Response(JSON.stringify(managerAuth), { status: 200 });
         }
+        if (url.includes("/api/v1/warehouses/paginated")) {
+          return new Response(
+            JSON.stringify({
+              items: sampleWarehouses,
+              total: sampleWarehouses.length,
+              page: 1,
+              page_size: 20,
+              total_pages: sampleWarehouses.length ? 1 : 0,
+            }),
+            { status: 200 }
+          );
+        }
         if (url.includes("/api/v1/warehouses")) {
           return new Response(JSON.stringify(sampleWarehouses), { status: 200 });
         }

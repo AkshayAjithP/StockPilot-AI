@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.services.audit_service import record_audit_event
 from app.models import (
     Company,
     InventoryBalance,
@@ -47,6 +48,7 @@ from app.schemas.stock_transfers import (
     TransferDispatchIn,
     TransferReceiptIn,
 )
+from app.services.company_settings_service import get_effective_company_defaults
 from app.services.inventory_service import (
     _compute_fingerprint,
     _ensure_utc,
@@ -142,11 +144,12 @@ def _next_seq(db: Session, company_id: uuid.UUID, *, kind: str) -> str:
     seq = db.execute(lock_stmt).scalar_one()
 
     if kind == "TR":
+        defaults = get_effective_company_defaults(db, company_id)
         n = seq.transfer_next_number
         seq.transfer_next_number = n + 1
         seq.updated_at = now
         db.flush()
-        return f"TR-{n:06d}"
+        return f"{defaults.stock_transfer_prefix}-{n:06d}"
     if kind == "TRD":
         n = seq.dispatch_next_number
         seq.dispatch_next_number = n + 1
@@ -474,6 +477,24 @@ def create_transfer(
         for ln in prepared:
             db.add(StockTransferLine(company_id=company_id, transfer_id=tr.id, **ln))
         _append_history(db, tr=tr, action="CREATED", from_status=None, to_status="DRAFT", actor_id=actor.id, remarks=f"Created draft transfer {tr_num}.")
+        record_audit_event(
+            db,
+            action="stock_transfer.created",
+            entity_type="stock_transfer",
+            entity_id=tr.id,
+            entity_label=tr.transfer_number,
+            actor=actor,
+            company_id=tr.company_id,
+            warehouse_id=tr.source_warehouse_id,
+            changes={"after": {"status": tr.status}},
+            metadata={
+                "transfer_number": tr.transfer_number,
+                "source_warehouse_id": str(tr.source_warehouse_id),
+                "destination_warehouse_id": str(tr.destination_warehouse_id),
+                "line_count": len(prepared),
+            },
+            commit=False,
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -521,6 +542,23 @@ def update_draft_transfer(
                 db.add(StockTransferLine(company_id=tr.company_id, transfer_id=tr.id, **ln))
         tr.updated_at = _utc_now()
         _append_history(db, tr=tr, action="UPDATED", from_status="DRAFT", to_status="DRAFT", actor_id=actor.id, remarks="Updated draft transfer.")
+        record_audit_event(
+            db,
+            action="stock_transfer.updated",
+            entity_type="stock_transfer",
+            entity_id=tr.id,
+            entity_label=tr.transfer_number,
+            actor=actor,
+            company_id=tr.company_id,
+            warehouse_id=tr.source_warehouse_id,
+            changes={"after": {"status": tr.status}},
+            metadata={
+                "transfer_number": tr.transfer_number,
+                "source_warehouse_id": str(tr.source_warehouse_id),
+                "destination_warehouse_id": str(tr.destination_warehouse_id),
+            },
+            commit=False,
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -547,6 +585,19 @@ def submit_transfer(
     tr.submitted_at = now
     tr.updated_at = now
     _append_history(db, tr=tr, action="SUBMITTED", from_status="DRAFT", to_status="SUBMITTED", actor_id=actor.id, remarks=remarks or "Submitted for approval.")
+    record_audit_event(
+        db,
+        action="stock_transfer.submitted",
+        entity_type="stock_transfer",
+        entity_id=tr.id,
+        entity_label=tr.transfer_number,
+        actor=actor,
+        company_id=tr.company_id,
+        warehouse_id=tr.source_warehouse_id,
+        changes={"before": {"status": "DRAFT"}, "after": {"status": "SUBMITTED"}},
+        metadata={"transfer_number": tr.transfer_number, "remarks": remarks},
+        commit=False,
+    )
     db.commit()
     return _build_detail(db.execute(_detail_query(tr.id)).unique().scalar_one())
 
@@ -582,6 +633,19 @@ def approve_transfer(
     tr.updated_at = now
     # Approval MUST NOT change inventory balances or insert ledger rows!
     _append_history(db, tr=tr, action="APPROVED", from_status="SUBMITTED", to_status="APPROVED", actor_id=actor.id, remarks=payload.remarks or "Approved transfer (stock moves on dispatch).")
+    record_audit_event(
+        db,
+        action="stock_transfer.approved",
+        entity_type="stock_transfer",
+        entity_id=tr.id,
+        entity_label=tr.transfer_number,
+        actor=actor,
+        company_id=tr.company_id,
+        warehouse_id=tr.source_warehouse_id,
+        changes={"before": {"status": "SUBMITTED"}, "after": {"status": "APPROVED"}},
+        metadata={"transfer_number": tr.transfer_number},
+        commit=False,
+    )
     db.commit()
     return _build_detail(db.execute(_detail_query(tr.id)).unique().scalar_one())
 
@@ -616,6 +680,19 @@ def cancel_transfer(
     tr.cancelled_at = now
     tr.updated_at = now
     _append_history(db, tr=tr, action="CANCELLED", from_status=prev, to_status="CANCELLED", actor_id=actor.id, remarks=reason.strip())
+    record_audit_event(
+        db,
+        action="stock_transfer.cancelled",
+        entity_type="stock_transfer",
+        entity_id=tr.id,
+        entity_label=tr.transfer_number,
+        actor=actor,
+        company_id=tr.company_id,
+        warehouse_id=tr.source_warehouse_id,
+        changes={"before": {"status": prev}, "after": {"status": "CANCELLED"}},
+        metadata={"transfer_number": tr.transfer_number, "reason": reason.strip()},
+        commit=False,
+    )
     db.commit()
     return _build_detail(db.execute(_detail_query(tr.id)).unique().scalar_one())
 
@@ -677,6 +754,7 @@ def dispatch_transfer(
     seen: set[uuid.UUID] = set()
     exceeds_approved = False
     validated: list[tuple[StockTransferLine, Decimal]] = []
+    dispatch_tracking: dict[uuid.UUID, TransferDispatchLineIn] = {}
     for req in payload.lines:
         if req.transfer_line_id in seen:
             raise TransferValidationError("Duplicate transfer_line_id in dispatch payload.")
@@ -692,6 +770,7 @@ def dispatch_transfer(
         if qty > _outstanding_dispatch(ln):
             exceeds_approved = True
         validated.append((ln, qty))
+        dispatch_tracking[ln.id] = req
 
     override_used = False
     if exceeds_approved:
@@ -759,16 +838,126 @@ def dispatch_transfer(
             )
             db.add(ledger)
             db.flush()
+            from app.services.valuation_service import apply_outgoing_cost
+            apply_outgoing_cost(
+                db,
+                company_id=tr.company_id,
+                warehouse_id=tr.source_warehouse_id,
+                product_id=ln.product_id,
+                new_qty=new_oh,
+                issued_qty=qty,
+                movement_type="TRANSFER_OUT",
+                stock_ledger_entry_id=ledger.id,
+                source_reference=f"{tr.transfer_number} ({disp_num})",
+                idempotency_key=f"val:tr_out:{dispatch.id}:{ln.id}",
+                actor=actor,
+            )
 
-            db.add(StockTransferDispatchLine(company_id=tr.company_id, dispatch_id=dispatch.id, transfer_id=tr.id, transfer_line_id=ln.id, product_id=ln.product_id, dispatched_qty=qty, ledger_entry_id=ledger.id))
+            req_tr = dispatch_tracking.get(ln.id)
+            tr_batch_num = req_tr.batch_number.strip().upper() if req_tr and req_tr.batch_number and req_tr.batch_number.strip() else None
+            tr_serials = req_tr.serial_numbers if req_tr else None
+            tr_src_bin = req_tr.source_bin_id if req_tr else None
+            tr_mfg = None
+            tr_exp = None
+            tr_serials_json = None
+            prod_obj = db.get(Product, ln.product_id)
+            from app.services.tracking_integration_service import (
+                deduct_batches_fefo,
+                deduct_from_bin,
+                dispatch_serials_in_transit,
+                dump_serials_json,
+            )
+            if tr_batch_num or (prod_obj is not None and (prod_obj.track_batches or prod_obj.track_expiry)):
+                taken = deduct_batches_fefo(
+                    db,
+                    company_id=tr.company_id,
+                    warehouse_id=tr.source_warehouse_id,
+                    product_id=ln.product_id,
+                    qty=qty,
+                    explicit_batch_number=tr_batch_num,
+                )
+                if taken:
+                    src_b = taken[0][0]
+                    tr_batch_num = src_b.batch_number
+                    tr_mfg = src_b.manufacturing_date
+                    tr_exp = src_b.expiry_date
+            if tr_serials:
+                dispatch_serials_in_transit(
+                    db,
+                    company_id=tr.company_id,
+                    warehouse_id=tr.source_warehouse_id,
+                    product_id=ln.product_id,
+                    serial_numbers=tr_serials,
+                )
+                tr_serials_json = dump_serials_json(tr_serials)
+            if tr_src_bin is not None:
+                deduct_from_bin(
+                    db,
+                    company_id=tr.company_id,
+                    warehouse_id=tr.source_warehouse_id,
+                    bin_id=tr_src_bin,
+                    product_id=ln.product_id,
+                    qty=qty,
+                )
+
+            db.add(StockTransferDispatchLine(
+                company_id=tr.company_id,
+                dispatch_id=dispatch.id,
+                transfer_id=tr.id,
+                transfer_line_id=ln.id,
+                product_id=ln.product_id,
+                dispatched_qty=qty,
+                ledger_entry_id=ledger.id,
+                batch_number=tr_batch_num,
+                manufacturing_date=tr_mfg,
+                expiry_date=tr_exp,
+                serial_numbers_json=tr_serials_json,
+                source_bin_id=tr_src_bin,
+            ))
             ln.dispatched_qty = (Decimal(ln.dispatched_qty) + qty).quantize(Q4, rounding=ROUND_HALF_UP)
 
         tr.dispatched_by_id = actor.id
         tr.dispatched_at = now
         tr.updated_at = now
         _append_history(db, tr=tr, action="DISPATCHED", from_status=tr.status, to_status=tr.status, actor_id=actor.id, remarks=f"Dispatched {disp_num} from source warehouse.")
+        record_audit_event(
+            db,
+            action="stock_transfer.dispatched",
+            entity_type="stock_transfer",
+            entity_id=dispatch.id,
+            entity_label=disp_num,
+            actor=actor,
+            company_id=tr.company_id,
+            warehouse_id=tr.source_warehouse_id,
+            metadata={
+                "transfer_id": str(tr.id),
+                "transfer_number": tr.transfer_number,
+                "dispatch_number": disp_num,
+                "destination_warehouse_id": str(tr.destination_warehouse_id),
+            },
+            commit=False,
+        )
+        from app.services.notification_service import create_notification
+        create_notification(
+            db,
+            company_id=tr.company_id,
+            warehouse_id=tr.destination_warehouse_id,
+            event_type="TRANSFER_STATUS",
+            severity="INFO",
+            title=f"Transfer dispatched: {tr.transfer_number}",
+            message=f"Dispatch {disp_num} is in transit to your warehouse.",
+            entity_type="stock_transfer",
+            entity_id=tr.id,
+            dedupe_key=f"tr_disp:{dispatch.id}",
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise TransferConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         if idem_key is not None:
             existing = db.execute(
@@ -845,6 +1034,7 @@ def receive_transfer(
 
     seen: set[uuid.UUID] = set()
     validated: list[tuple[StockTransferLine, Decimal, Decimal, str | None, str | None]] = []
+    receipt_tracking: dict[uuid.UUID, TransferReceiptLineIn] = {}
     for req in payload.lines:
         if req.transfer_line_id in seen:
             raise TransferValidationError("Duplicate transfer_line_id in receipt payload.")
@@ -869,6 +1059,7 @@ def receive_transfer(
         if acc + rej > in_transit:
             raise TransferConflictError(f"Line {ln.line_number}: receipt quantity ({(acc + rej):.4f}) exceeds in-transit quantity ({in_transit:.4f}).")
         validated.append((ln, acc, rej, req.rejection_reason.strip() if req.rejection_reason else None, req.remarks.strip() if req.remarks else None))
+        receipt_tracking[ln.id] = req
 
     try:
         now = _utc_now()
@@ -925,8 +1116,110 @@ def receive_transfer(
                 db.add(ledger)
                 db.flush()
                 ledger_id = ledger.id
+                from app.services.valuation_service import (
+                    apply_incoming_cost,
+                    get_transfer_dispatch_unit_cost,
+                )
+                dispatch_cost = get_transfer_dispatch_unit_cost(
+                    db,
+                    company_id=tr.company_id,
+                    source_warehouse_id=tr.source_warehouse_id,
+                    product_id=ln.product_id,
+                    transfer_number=tr.transfer_number,
+                )
+                if dispatch_cost is not None:
+                    apply_incoming_cost(
+                        db,
+                        company_id=tr.company_id,
+                        warehouse_id=tr.destination_warehouse_id,
+                        product_id=ln.product_id,
+                        existing_qty=prev_oh,
+                        received_qty=acc,
+                        unit_cost=dispatch_cost,
+                        movement_type="TRANSFER_IN",
+                        stock_ledger_entry_id=ledger.id,
+                        source_reference=f"{tr.transfer_number} ({rec_num})",
+                        idempotency_key=f"val:tr_in:{receipt.id}:{ln.id}",
+                        actor=actor,
+                    )
 
-            db.add(StockTransferReceiptLine(company_id=tr.company_id, receipt_id=receipt.id, transfer_id=tr.id, transfer_line_id=ln.id, product_id=ln.product_id, accepted_qty=acc, rejected_qty=rej, rejection_reason=rej_reason, remarks=remarks, ledger_entry_id=ledger_id))
+            req_tr = receipt_tracking.get(ln.id)
+            tr_batch_num = req_tr.batch_number.strip().upper() if req_tr and req_tr.batch_number and req_tr.batch_number.strip() else None
+            tr_mfg = req_tr.manufacturing_date if req_tr else None
+            tr_exp = req_tr.expiry_date if req_tr else None
+            tr_serials = req_tr.serial_numbers if req_tr else None
+            tr_dst_bin = req_tr.destination_bin_id if req_tr else None
+            tr_serials_json = None
+            if acc > ZERO4:
+                from app.services.tracking_integration_service import (
+                    allocate_to_bin,
+                    dump_serials_json,
+                    parse_serials_json,
+                    receive_into_batch,
+                    receive_serials_from_transit,
+                )
+                # Recover persisted batch/expiry/serial identity from latest dispatch line if omitted
+                last_disp = db.execute(
+                    select(StockTransferDispatchLine)
+                    .where(
+                        StockTransferDispatchLine.company_id == tr.company_id,
+                        StockTransferDispatchLine.transfer_line_id == ln.id,
+                    )
+                    .order_by(StockTransferDispatchLine.id.desc())
+                    .limit(1)
+                ).scalar_one_or_none()
+                if last_disp is not None:
+                    if not tr_batch_num and last_disp.batch_number:
+                        tr_batch_num = last_disp.batch_number
+                        tr_mfg = tr_mfg or last_disp.manufacturing_date
+                        tr_exp = tr_exp or last_disp.expiry_date
+                    if not tr_serials and last_disp.serial_numbers_json:
+                        tr_serials = parse_serials_json(last_disp.serial_numbers_json)
+                dst_batch = receive_into_batch(
+                    db,
+                    company_id=tr.company_id,
+                    warehouse_id=tr.destination_warehouse_id,
+                    product_id=ln.product_id,
+                    qty=acc,
+                    batch_number=tr_batch_num,
+                    manufacturing_date=tr_mfg,
+                    expiry_date=tr_exp,
+                )
+                if tr_serials:
+                    receive_serials_from_transit(
+                        db,
+                        company_id=tr.company_id,
+                        destination_warehouse_id=tr.destination_warehouse_id,
+                        product_id=ln.product_id,
+                        serial_numbers=tr_serials,
+                        batch_id=dst_batch.id if dst_batch is not None else None,
+                    )
+                    tr_serials_json = dump_serials_json(tr_serials)
+                if tr_dst_bin is not None:
+                    allocate_to_bin(
+                        db,
+                        company_id=tr.company_id,
+                        warehouse_id=tr.destination_warehouse_id,
+                        bin_id=tr_dst_bin,
+                        product_id=ln.product_id,
+                        qty=acc,
+                    )
+
+            db.add(StockTransferReceiptLine(
+                company_id=tr.company_id,
+                receipt_id=receipt.id,
+                transfer_id=tr.id,
+                transfer_line_id=ln.id,
+                product_id=ln.product_id,
+                accepted_qty=acc,
+                rejected_qty=rej,
+                rejection_reason=rej_reason,
+                remarks=remarks,
+                ledger_entry_id=ledger_id,
+                batch_number=tr_batch_num,
+                serial_numbers_json=tr_serials_json,
+                destination_bin_id=tr_dst_bin,
+            ))
             ln.received_accepted_qty = (Decimal(ln.received_accepted_qty) + acc).quantize(Q4, rounding=ROUND_HALF_UP)
             ln.received_rejected_qty = (Decimal(ln.received_rejected_qty) + rej).quantize(Q4, rounding=ROUND_HALF_UP)
 
@@ -941,8 +1234,45 @@ def receive_transfer(
         tr.received_at = now
         tr.updated_at = now
         _append_history(db, tr=tr, action="RECEIPT_POSTED", from_status=prev_status, to_status=tr.status, actor_id=actor.id, remarks=f"Posted receipt {rec_num}.")
+        record_audit_event(
+            db,
+            action="stock_transfer.received",
+            entity_type="stock_transfer",
+            entity_id=receipt.id,
+            entity_label=rec_num,
+            actor=actor,
+            company_id=tr.company_id,
+            warehouse_id=tr.destination_warehouse_id,
+            changes={"before": {"status": prev_status}, "after": {"status": tr.status}},
+            metadata={
+                "transfer_id": str(tr.id),
+                "transfer_number": tr.transfer_number,
+                "receipt_number": rec_num,
+                "source_warehouse_id": str(tr.source_warehouse_id),
+            },
+            commit=False,
+        )
+        from app.services.notification_service import create_notification
+        create_notification(
+            db,
+            company_id=tr.company_id,
+            warehouse_id=tr.source_warehouse_id,
+            event_type="TRANSFER_STATUS",
+            severity="INFO",
+            title=f"Transfer received: {tr.transfer_number}",
+            message=f"Receipt {rec_num} posted (status: {tr.status}).",
+            entity_type="stock_transfer",
+            entity_id=tr.id,
+            dedupe_key=f"tr_rec:{receipt.id}",
+        )
         db.commit()
-    except IntegrityError as exc:
+    except Exception as exc:
+        from app.services.tracking_integration_service import TrackingIntegrationError
+        if isinstance(exc, TrackingIntegrationError):
+            db.rollback()
+            raise TransferConflictError(str(exc)) from exc
+        if not isinstance(exc, IntegrityError):
+            raise
         db.rollback()
         if idem_key is not None:
             existing = db.execute(

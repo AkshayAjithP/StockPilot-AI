@@ -44,6 +44,7 @@ export function SearchableSelect({
   const autoId = useId();
   const controlId = id ?? autoId;
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -97,11 +98,45 @@ export function SearchableSelect({
     }
   }, [activeIndex, isOpen]);
 
-  function selectOption(option: SearchableSelectOption) {
+  function focusNextField() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const scope = trigger.closest("form, [role='dialog']") ?? document;
+    const focusables = Array.from(
+      scope.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => {
+      if (containerRef.current?.contains(el)) return false;
+      if (el.getAttribute("tabindex") === "-1") return false;
+      return window.getComputedStyle(el).display !== "none" && window.getComputedStyle(el).visibility !== "hidden";
+    });
+    const allInScope = Array.from(
+      scope.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    const triggerIdx = allInScope.indexOf(trigger);
+    if (triggerIdx !== -1) {
+      const after = allInScope.slice(triggerIdx + 1).find((el) => focusables.includes(el));
+      if (after) {
+        after.focus();
+        return;
+      }
+    }
+    trigger.focus();
+  }
+
+  function selectOption(option: SearchableSelectOption, moveFocus: "trigger" | "next" = "trigger") {
     if (option.disabled) return;
     onChange(option.value);
     setIsOpen(false);
     setQuery("");
+    if (moveFocus === "next") {
+      requestAnimationFrame(() => focusNextField());
+    } else {
+      requestAnimationFrame(() => triggerRef.current?.focus());
+    }
   }
 
   function findNextEnabled(start: number, delta: 1 | -1): number {
@@ -146,12 +181,35 @@ export function SearchableSelect({
       event.preventDefault();
       const target = filteredOptions[activeIndex];
       if (target && !target.disabled) {
-        selectOption(target);
+        selectOption(target, "trigger");
+      }
+    } else if (event.key === "Tab") {
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+        setIsOpen(false);
+        setQuery("");
+        triggerRef.current?.focus();
+        return;
+      }
+      if (isLoading) {
+        setIsOpen(false);
+        setQuery("");
+        return;
+      }
+      const highlighted = filteredOptions[activeIndex];
+      const fallback = filteredOptions.find((opt) => !opt.disabled);
+      const target = highlighted && !highlighted.disabled ? highlighted : fallback;
+      if (target) {
+        event.preventDefault();
+        selectOption(target, "next");
+      } else {
+        setIsOpen(false);
+        setQuery("");
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
       setIsOpen(false);
       setQuery("");
+      triggerRef.current?.focus();
     }
   }
 
@@ -164,6 +222,7 @@ export function SearchableSelect({
     >
       <div className="sp-searchable-select-control">
         <button
+          ref={triggerRef}
           id={controlId}
           type="button"
           role="combobox"
@@ -228,6 +287,11 @@ export function SearchableSelect({
               ref={searchInputRef}
               type="text"
               aria-label={searchPlaceholder}
+              aria-activedescendant={
+                filteredOptions[activeIndex] && !filteredOptions[activeIndex].disabled
+                  ? `${controlId}-option-${activeIndex}`
+                  : undefined
+              }
               placeholder={searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -256,6 +320,7 @@ export function SearchableSelect({
                 return (
                   <button
                     key={opt.value}
+                    id={`${controlId}-option-${idx}`}
                     ref={(el) => {
                       optionRefs.current[idx] = el;
                     }}

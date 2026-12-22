@@ -35,3 +35,31 @@ export interface ChangePasswordPayload {
   new_password: string;
   confirm_password: string;
 }
+
+export interface ActiveSession {
+  id: string;
+  is_current: boolean;
+  created_at: string;
+  last_activity_at: string | null;
+  expires_at: string;
+  remember_me: boolean;
+  browser: string;
+  platform: string;
+  device_description: string;
+  ip_address: string | null;
+}
+
+export interface ActiveSessionsListResponse {
+  sessions: ActiveSession[];
+  total: number;
+}
+
+export interface RevokeSessionResponse {
+  message: string;
+  revoked_current: boolean;
+}
+
+export interface RevokeOtherSessionsResponse {
+  message: string;
+  revoked_count: number;
+}

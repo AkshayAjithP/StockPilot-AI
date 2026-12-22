@@ -16,7 +16,7 @@ import { ApiError } from "../api/client";
 import {
   createUserRequest,
   getUserManagementMetadataRequest,
-  listUsersRequest,
+  listUsersPaginatedRequest,
   updateUserRequest,
   updateUserStatusRequest,
 } from "../api/users";
@@ -40,6 +40,7 @@ import {
   TableSkeleton,
 } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
+import { InvitationsPanel } from "./users/InvitationsPanel";
 import {
   ROLE_METADATA,
   formatRoleLabel,
@@ -57,7 +58,6 @@ const USER_MANAGER_ROLES = new Set([
 const PASSWORD_POLICY_HINT =
   "At least 8 characters with uppercase, lowercase, and a number.";
 
-const PAGE_SIZE = 15;
 
 interface FormErrors {
   fullName?: string;
@@ -97,6 +97,8 @@ export function UserManagementPage() {
   const [companyFilter, setCompanyFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [totalItems, setTotalItems] = useState(0);
 
   // Form state (create or edit)
   const [showForm, setShowForm] = useState(false);
@@ -117,6 +119,10 @@ export function UserManagementPage() {
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, roleFilter, companyFilter, statusFilter]);
+
   const loadData = useCallback(async () => {
     if (!canManageUsers) {
       setLoading(false);
@@ -125,18 +131,25 @@ export function UserManagementPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [metaData, userList] = await Promise.all([
+      const [metaData, userPage] = await Promise.all([
         getUserManagementMetadataRequest(),
-        listUsersRequest({
+        listUsersPaginatedRequest({
           search,
           role: roleFilter,
           company_id: companyFilter,
           is_active: statusFilter,
+          page,
+          page_size: pageSize,
         }),
       ]);
       setMetadata(metaData);
-      setUsers(userList);
-      setPage(1);
+      const maxPage = Math.max(1, userPage.total_pages);
+      if (page > maxPage) {
+        setPage(maxPage);
+        return;
+      }
+      setUsers(userPage.items);
+      setTotalItems(userPage.total);
     } catch (err) {
       setLoadError(
         err instanceof ApiError ? err.message : "Unable to load users and permissions."
@@ -144,7 +157,7 @@ export function UserManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [canManageUsers, search, roleFilter, companyFilter, statusFilter]);
+  }, [canManageUsers, search, roleFilter, companyFilter, statusFilter, page, pageSize]);
 
   useEffect(() => {
     void loadData();
@@ -176,10 +189,7 @@ export function UserManagementPage() {
     );
   }, [metadata, companyId]);
 
-  const pagedUsers = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return users.slice(start, start + PAGE_SIZE);
-  }, [users, page]);
+  const pagedUsers = users;
 
   const creatableRoles = metadata?.creatable_roles ?? [];
   const roleMeta = ROLE_METADATA[role];
@@ -929,9 +939,13 @@ export function UserManagementPage() {
 
             <Pagination
               page={page}
-              pageSize={PAGE_SIZE}
-              totalItems={users.length}
+              pageSize={pageSize}
+              totalItems={totalItems}
               onPageChange={setPage}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPage(1);
+              }}
             />
           </>
         )}
@@ -1002,6 +1016,8 @@ export function UserManagementPage() {
           </div>
         )}
       </Dialog>
+
+      <InvitationsPanel metadata={metadata} />
     </div>
   );
 }

@@ -30,6 +30,7 @@ from app.schemas.inventory import (
     StockLedgerItemOut,
     WarehouseInventoryViewOut,
 )
+from app.services.audit_service import record_audit_event_safe
 from app.services.auth_service import AuthenticatedSession
 from app.services.inventory_service import (
     InventoryError,
@@ -253,7 +254,7 @@ def post_opening_stock(
 ) -> StockAdjustmentResultOut:
     target_company_id = resolve_create_company_id(db, auth_session.user, payload.company_id)
     try:
-        return create_opening_stock(
+        result = create_opening_stock(
             db,
             actor=auth_session.user,
             company_id=target_company_id,
@@ -266,6 +267,18 @@ def post_opening_stock(
         )
     except InventoryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    record_audit_event_safe(
+        db,
+        action="inventory.opening_stock.created",
+        entity_type="inventory",
+        entity_id=payload.product_id,
+        actor=auth_session.user,
+        company_id=target_company_id,
+        warehouse_id=payload.warehouse_id,
+        changes={"quantity": str(payload.quantity)},
+        metadata={"remarks": payload.remarks},
+    )
+    return result
 
 
 @router.post(
@@ -281,7 +294,7 @@ def post_stock_adjustment(
 ) -> StockAdjustmentResultOut:
     target_company_id = resolve_create_company_id(db, auth_session.user, payload.company_id)
     try:
-        return create_stock_adjustment(
+        result = create_stock_adjustment(
             db,
             actor=auth_session.user,
             company_id=target_company_id,
@@ -298,6 +311,21 @@ def post_stock_adjustment(
         )
     except InventoryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    record_audit_event_safe(
+        db,
+        action="inventory.adjustment.created",
+        entity_type="inventory",
+        entity_id=payload.product_id,
+        actor=auth_session.user,
+        company_id=target_company_id,
+        warehouse_id=payload.warehouse_id,
+        changes={
+            "adjustment_type": str(payload.adjustment_type),
+            "quantity": str(payload.quantity),
+        },
+        metadata={"reason_code": payload.reason_code, "remarks": payload.remarks},
+    )
+    return result
 
 
 @router.post(
@@ -313,7 +341,7 @@ def post_reverse_adjustment(
     db: Session = Depends(get_db),
 ) -> StockAdjustmentResultOut:
     try:
-        return reverse_stock_adjustment(
+        result = reverse_stock_adjustment(
             db,
             actor=auth_session.user,
             company_id=resolve_target_company_id(auth_session.user),
@@ -326,6 +354,17 @@ def post_reverse_adjustment(
         )
     except InventoryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    record_audit_event_safe(
+        db,
+        action="inventory.adjustment.reversed",
+        entity_type="inventory",
+        entity_id=ledger_id,
+        actor=auth_session.user,
+        company_id=getattr(result, "company_id", None) or auth_session.user.company_id,
+        warehouse_id=getattr(getattr(result, "balance", None), "warehouse_id", None),
+        metadata={"reason_code": payload.reason_code, "remarks": payload.remarks},
+    )
+    return result
 
 
 @router.get("/{warehouse_id}/{product_id}", response_model=InventoryDetailOut)
@@ -356,7 +395,7 @@ def patch_low_stock_threshold(
     db: Session = Depends(get_db),
 ) -> InventoryBalanceItemOut:
     try:
-        return update_low_stock_threshold(
+        result = update_low_stock_threshold(
             db,
             company_id=resolve_target_company_id(auth_session.user),
             warehouse_id=warehouse_id,
@@ -365,3 +404,14 @@ def patch_low_stock_threshold(
         )
     except InventoryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    record_audit_event_safe(
+        db,
+        action="inventory.threshold.updated",
+        entity_type="inventory",
+        entity_id=product_id,
+        actor=auth_session.user,
+        company_id=getattr(result, "company_id", None) or auth_session.user.company_id,
+        warehouse_id=warehouse_id,
+        changes={"low_stock_threshold": str(payload.low_stock_threshold)},
+    )
+    return result

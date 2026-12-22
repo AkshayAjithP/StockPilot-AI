@@ -2,12 +2,31 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undef
 
 export class ApiError extends Error {
   status: number;
+  retryAfterSeconds?: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const trimmed = headerValue.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  }
+  const targetMs = Date.parse(trimmed);
+  if (!Number.isNaN(targetMs)) {
+    const seconds = Math.ceil((targetMs - Date.now()) / 1000);
+    return seconds > 0 ? seconds : undefined;
+  }
+  return undefined;
 }
 
 let inMemoryCsrfToken: string | null = null;
@@ -74,7 +93,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         message = "The server encountered an error. Please try again shortly.";
       }
     }
-    throw new ApiError(message, response.status);
+    const retryAfterSeconds = parseRetryAfter(response.headers.get("Retry-After"));
+    throw new ApiError(message, response.status, retryAfterSeconds);
   }
 
   return (await response.json()) as T;

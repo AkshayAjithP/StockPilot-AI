@@ -11,6 +11,7 @@ import {
 import { listSuppliersRequest } from "../api/suppliers";
 import { listWarehousesRequest } from "../api/warehouses";
 import { useAuth } from "../context/AuthContext";
+import { useWarehouseContext } from "../context/WarehouseContext";
 import type { ManagedCompany } from "../types/companies";
 import type { Product } from "../types/products";
 import type {
@@ -45,6 +46,10 @@ import { PurchaseHistoryTab } from "./purchase-orders/PurchaseHistoryTab";
 
 export function PurchaseOrderManagementPage() {
   const { user } = useAuth();
+  const {
+    selectedCompanyId: globalCompanyId,
+    selectedWarehouseId: globalWarehouseId,
+  } = useWarehouseContext();
   const role = user?.role ?? "";
   const isSuperAdmin = role === "superadmin";
   const canAdmin = role === "superadmin" || role === "company_admin";
@@ -58,6 +63,18 @@ export function PurchaseOrderManagementPage() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (isSuperAdmin && globalCompanyId) {
+      setCompanyId(globalCompanyId);
+    }
+  }, [isSuperAdmin, globalCompanyId]);
+
+  useEffect(() => {
+    setWarehouseFilter(globalWarehouseId);
+    setPage(1);
+    setReceiptsPageNum(1);
+  }, [globalWarehouseId]);
 
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);

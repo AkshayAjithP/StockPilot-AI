@@ -103,6 +103,18 @@ describe("Supplier Management page", () => {
           { status: 200 }
         );
       }
+      if (url.includes("/api/v1/suppliers/paginated") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: currentSuppliers,
+            total: currentSuppliers.length,
+            page: 1,
+            page_size: 20,
+            total_pages: currentSuppliers.length ? 1 : 0,
+          }),
+          { status: 200 }
+        );
+      }
       if (url.includes("/api/v1/suppliers") && method === "GET") {
         return new Response(JSON.stringify(currentSuppliers), { status: 200 });
       }

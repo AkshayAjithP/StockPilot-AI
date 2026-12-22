@@ -1,4 +1,7 @@
-import { Bell, Menu, Warehouse } from "lucide-react";
+import { Menu } from "lucide-react";
+import { GlobalSearchModal } from "./GlobalSearchModal";
+import { GlobalWarehouseSwitcher } from "./GlobalWarehouseSwitcher";
+import { NotificationBell } from "./NotificationBell";
 import { UserMenu } from "./UserMenu";
 
 interface TopNavProps {
@@ -27,20 +30,9 @@ export function TopNav({ currentTitle, onToggleSidebar }: TopNavProps) {
       </div>
 
       <div className="sp-topnav-right">
-        <div className="sp-warehouse-pill" title="Warehouse selector will be available in an upcoming milestone">
-          <Warehouse size={14} aria-hidden="true" />
-          <span>All Warehouses</span>
-        </div>
-
-        <button
-          type="button"
-          className="sp-icon-btn"
-          aria-label="Notifications (coming soon)"
-          title="Notifications will be available in an upcoming milestone"
-        >
-          <Bell size={18} />
-        </button>
-
+        <GlobalSearchModal />
+        <GlobalWarehouseSwitcher />
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>

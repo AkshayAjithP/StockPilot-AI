@@ -46,6 +46,40 @@ def list_suppliers(
     return [SupplierOut.model_validate(s) for s in suppliers]
 
 
+@router.get("/paginated")
+def list_suppliers_paginated(
+    search: str | None = Query(default=None, max_length=200),
+    company_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    auth_session: AuthenticatedSession = Depends(require_supplier_reader),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.supplier_service import list_company_suppliers_paginated
+
+    rows, total, total_pages = list_company_suppliers_paginated(
+        db,
+        resolve_list_company_id(auth_session.user, company_id),
+        search=search,
+        is_active=is_active,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
+    )
+    return PaginatedResult[SupplierOut](
+        items=[SupplierOut.model_validate(s) for s in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
 @router.get("/{supplier_id}", response_model=SupplierOut)
 def get_supplier(
     supplier_id: uuid.UUID,
@@ -94,6 +128,7 @@ def create_supplier(
             website=payload.website,
             notes=payload.notes,
             is_active=payload.is_active,
+            actor=auth_session.user,
         )
     except ConflictError as exc:
         raise HTTPException(
@@ -131,6 +166,7 @@ def update_supplier(
             website=payload.website,
             notes=payload.notes,
             is_active=payload.is_active,
+            actor=auth_session.user,
         )
     except SupplierNotFoundError as exc:
         raise HTTPException(
@@ -159,6 +195,7 @@ def update_supplier_status(
             company_id=resolve_target_company_id(auth_session.user),
             supplier_id=supplier_id,
             is_active=payload.is_active,
+            actor=auth_session.user,
         )
     except SupplierNotFoundError as exc:
         raise HTTPException(

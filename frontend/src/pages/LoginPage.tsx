@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, Building2, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -13,6 +13,14 @@ interface FieldErrors {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function formatWaitTime(seconds: number): string {
+  if (seconds < 60) {
+    return `${seconds} second${seconds === 1 ? "" : "s"}`;
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
 
 export function LoginPage() {
   const { login, isAuthenticated, isInitializing } = useAuth();
@@ -78,7 +86,17 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        if (err.status === 401) {
+        if (err.status === 429) {
+          if (err.retryAfterSeconds && err.retryAfterSeconds > 0) {
+            setFormError(
+              `Too many login attempts. Please wait ${formatWaitTime(err.retryAfterSeconds)} before trying again.`
+            );
+          } else {
+            setFormError(
+              err.message || "Too many login attempts. Please wait before trying again."
+            );
+          }
+        } else if (err.status === 401) {
           setFormError(err.message || "Invalid email or password.");
         } else if (err.status === 0 || err.status >= 500) {
           setFormError(err.message || "Unable to sign in right now. Please try again shortly.");
@@ -228,7 +246,7 @@ export function LoginPage() {
               )}
             </div>
 
-            <div className="sp-checkbox-row">
+            <div className="sp-checkbox-row" style={{ justifyContent: "space-between" }}>
               <label className="sp-checkbox-label">
                 <input
                   type="checkbox"
@@ -238,6 +256,9 @@ export function LoginPage() {
                 />
                 <span>Remember me</span>
               </label>
+              <Link to="/forgot-password" style={{ fontSize: "var(--text-sm)", fontWeight: 500 }}>
+                Forgot password?
+              </Link>
             </div>
 
             <Button type="submit" fullWidth isLoading={isSubmitting}>

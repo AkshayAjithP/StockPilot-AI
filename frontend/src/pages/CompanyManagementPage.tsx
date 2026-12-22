@@ -16,13 +16,17 @@ import {
   createCompanyRequest,
   deleteCompanyRequest,
   getCompanyDetailsRequest,
-  listCompaniesRequest,
+  listCompaniesPaginatedRequest,
   updateCompanyRequest,
   updateCompanyStatusRequest,
 } from "../api/companies";
+import { AutocompleteInput } from "../components/ui/AutocompleteInput";
 import { Button } from "../components/ui/Button";
+import { Pagination } from "../components/ui/DataDisplay";
 import { Dialog } from "../components/ui/Overlay";
 import { Spinner } from "../components/ui/Spinner";
+import { COUNTRIES, getCitiesForCountry, getStatesForCountry } from "../config/locations";
+import { suggestNextCodes } from "../utils/codeSuggestions";
 import { useAuth } from "../context/AuthContext";
 import type { ManagedCompany } from "../types/companies";
 
@@ -45,6 +49,9 @@ export function CompanyManagementPage() {
   const isSuperAdmin = currentUser?.role === "superadmin";
 
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -93,11 +100,23 @@ export function CompanyManagementPage() {
 
   const loadCompanies = useCallback(async () => {
     setLoadError(null);
-    const data = await listCompaniesRequest({
+    const data = await listCompaniesPaginatedRequest({
       search: searchQuery,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     });
-    setCompanies(data);
+    const maxPage = Math.max(1, data.total_pages);
+    if (page > maxPage) {
+      setPage(maxPage);
+      return;
+    }
+    setCompanies(data.items);
+    setTotalItems(data.total);
+  }, [searchQuery, statusFilter, page, pageSize]);
+
+  useEffect(() => {
+    setPage(1);
   }, [searchQuery, statusFilter]);
 
   useEffect(() => {
@@ -110,13 +129,21 @@ export function CompanyManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listCompaniesRequest({
+    listCompaniesPaginatedRequest({
       search: searchQuery,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     })
       .then((data) => {
         if (!active) return;
-        setCompanies(data);
+        const maxPage = Math.max(1, data.total_pages);
+        if (page > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setCompanies(data.items);
+        setTotalItems(data.total);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -133,7 +160,7 @@ export function CompanyManagementPage() {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, searchQuery, statusFilter]);
+  }, [isSuperAdmin, searchQuery, statusFilter, page, pageSize]);
 
   if (!isSuperAdmin) {
     return (
@@ -467,17 +494,21 @@ export function CompanyManagementPage() {
                     Company code{" "}
                     <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
                   </label>
-                  <input
+                  <AutocompleteInput
                     id="company-code"
                     name="code"
-                    type="text"
                     required
                     aria-required="true"
                     value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value);
+                    onChange={(nextVal) => {
+                      setCode(nextVal);
                       if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
                     }}
+                    suggestions={
+                      formMode === "create"
+                        ? suggestNextCodes("COMP", companies.map((c) => c.code))
+                        : []
+                    }
                     placeholder="COMP-001"
                     className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
                     disabled={isSaving}
@@ -670,12 +701,12 @@ export function CompanyManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="company-city"
                     name="city"
-                    type="text"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={setCity}
+                    suggestions={getCitiesForCountry(country)}
                     placeholder="Seattle"
                     className="sp-input"
                     disabled={isSaving}
@@ -691,12 +722,12 @@ export function CompanyManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="company-state"
                     name="state"
-                    type="text"
                     value={stateRegion}
-                    onChange={(e) => setStateRegion(e.target.value)}
+                    onChange={setStateRegion}
+                    suggestions={getStatesForCountry(country)}
                     placeholder="WA"
                     className="sp-input"
                     disabled={isSaving}
@@ -733,12 +764,12 @@ export function CompanyManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="company-country"
                     name="country"
-                    type="text"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
+                    onChange={setCountry}
+                    suggestions={COUNTRIES}
                     placeholder="United States"
                     className="sp-input"
                     disabled={isSaving}
@@ -1044,6 +1075,16 @@ export function CompanyManagementPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </section>

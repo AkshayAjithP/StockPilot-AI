@@ -39,6 +39,7 @@ import {
   Tabs,
 } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
+import { AdvancedReportsPanel } from "../components/reports/AdvancedReportsPanel";
 import type {
   CurrencyTotal,
   CurrentStockItem,
@@ -748,7 +749,7 @@ export function ReportsPage() {
             <StatCard label="Transfers in Transit" value={overview?.transfers_in_transit_count ?? 0} subtext={`Qty: ${fmtQty(overview?.transfers_in_transit_qty)}`} icon={<ArrowLeftRight size={16} />} isLoading={loading} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "var(--space-4)" }}>
+          <div className="sp-charts">
             <MovementTrendChart
               title="Stock Movement Over Time"
               subtitle="Incoming vs outgoing stock quantities from the immutable stock ledger."
@@ -1803,6 +1804,9 @@ export function ReportsPage() {
           </Card>
         </div>
       )}
+      <div className="mt-6">
+        <AdvancedReportsPanel />
+      </div>
     </div>
   );
 }

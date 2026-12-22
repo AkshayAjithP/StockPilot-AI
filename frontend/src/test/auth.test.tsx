@@ -90,6 +90,59 @@ describe("StockPilot AI authentication and routing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/invalid email or password/i);
   });
 
+  it("displays throttling message with retry wait time on HTTP 429", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Authentication required." }), { status: 401 })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ detail: "Too many login attempts. Please wait and try again." }),
+          {
+            status: 429,
+            headers: { "Retry-After": "900" },
+          }
+        )
+      );
+    const user = userEvent.setup();
+
+    renderWithRouter("/login");
+    await screen.findByRole("heading", { name: /welcome back/i });
+
+    await user.type(screen.getByLabelText(/email address/i), "admin@northstar-logistics.com");
+    await user.type(screen.getByLabelText(/^password$/i), "wrong-password");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/too many login attempts/i);
+    expect(alert).toHaveTextContent(/15 minutes/i);
+    expect(alert).not.toHaveTextContent(/invalid email or password/i);
+  });
+
+  it("displays generic throttling message when HTTP 429 has no Retry-After header", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Authentication required." }), { status: 401 })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ detail: "Too many login attempts. Please wait and try again." }),
+          { status: 429 }
+        )
+      );
+    const user = userEvent.setup();
+
+    renderWithRouter("/login");
+    await screen.findByRole("heading", { name: /welcome back/i });
+
+    await user.type(screen.getByLabelText(/email address/i), "admin@northstar-logistics.com");
+    await user.type(screen.getByLabelText(/^password$/i), "wrong-password");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/too many login attempts/i);
+  });
+
   it("redirects unauthenticated users away from protected dashboard routes", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ detail: "Authentication required." }), { status: 401 })
@@ -101,12 +154,21 @@ describe("StockPilot AI authentication and routing", () => {
   });
 
   it("allows an authenticated user to log out and return to login", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockAuthUser), { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ message: "Signed out successfully." }), { status: 200 })
-      );
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify(mockAuthUser), { status: 200 }));
+      }
+      if (url.includes("/api/v1/auth/logout")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ message: "Signed out successfully." }), { status: 200 })
+        );
+      }
+      if (url.includes("/api/v1/reports/overview")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Skipped" }), { status: 503 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
+    });
     const user = userEvent.setup();
 
     renderWithRouter("/dashboard");
@@ -123,7 +185,8 @@ describe("StockPilot AI authentication and routing", () => {
       expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v1/auth/logout");
+    expect(
+      fetchMock.mock.calls.some((call) => String(call[0]).includes("/api/v1/auth/logout"))
+    ).toBe(true);
   });
 });

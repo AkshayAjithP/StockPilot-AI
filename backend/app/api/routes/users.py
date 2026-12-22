@@ -12,6 +12,7 @@ from app.schemas.users import (
     UpdateUserStatusRequest,
     UserManagementMetadataOut,
 )
+from app.services.audit_service import record_audit_event_safe
 from app.services.auth_service import AuthenticatedSession, ConflictError
 from app.services.user_service import (
     ForbiddenActionError,
@@ -62,6 +63,46 @@ def list_users_endpoint(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
 
+@router.get("/paginated")
+def list_users_paginated_endpoint(
+    search: str | None = Query(default=None, max_length=200),
+    role: str | None = Query(default=None),
+    company_id: uuid.UUID | None = Query(default=None),
+    is_active: bool | None = Query(default=None),
+    sort_by: str = Query(default="created_at"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    auth_session: AuthenticatedSession = Depends(require_user_manager),
+    db: Session = Depends(get_db),
+):
+    from app.schemas.pagination import PaginatedResult
+    from app.services.user_service import list_manageable_users_paginated
+
+    try:
+        rows, total, total_pages = list_manageable_users_paginated(
+            db,
+            actor=auth_session.user,
+            search=search,
+            role=role,
+            company_id=company_id,
+            is_active=is_active,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            page=page,
+            page_size=page_size,
+        )
+    except ForbiddenActionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    return PaginatedResult[ManagedUserOut](
+        items=rows,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
 @router.get("/{user_id}", response_model=ManagedUserOut)
 def get_user_endpoint(
     user_id: uuid.UUID,
@@ -83,7 +124,19 @@ def create_user_endpoint(
     db: Session = Depends(get_db),
 ):
     try:
-        return create_managed_user(db, actor=auth_session.user, payload=payload)
+        created = create_managed_user(db, actor=auth_session.user, payload=payload)
+        record_audit_event_safe(
+            db,
+            action="user.created",
+            entity_type="user",
+            entity_id=created.id,
+            entity_label=created.email,
+            actor=auth_session.user,
+            company_id=created.company_id,
+            company_name=created.company.name if created.company else None,
+            metadata={"role": created.role},
+        )
+        return created
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except ForbiddenActionError as exc:
@@ -102,9 +155,21 @@ def update_user_endpoint(
     db: Session = Depends(get_db),
 ):
     try:
-        return update_managed_user(
+        updated = update_managed_user(
             db, actor=auth_session.user, user_id=user_id, payload=payload
         )
+        record_audit_event_safe(
+            db,
+            action="user.updated",
+            entity_type="user",
+            entity_id=updated.id,
+            entity_label=updated.email,
+            actor=auth_session.user,
+            company_id=updated.company_id,
+            company_name=updated.company.name if updated.company else None,
+            metadata={"role": updated.role, "is_active": updated.is_active},
+        )
+        return updated
     except UserNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ConflictError as exc:
@@ -125,12 +190,24 @@ def update_user_status_endpoint(
     db: Session = Depends(get_db),
 ):
     try:
-        return set_user_active_status(
+        updated = set_user_active_status(
             db,
             actor=auth_session.user,
             user_id=user_id,
             is_active=payload.is_active,
         )
+        record_audit_event_safe(
+            db,
+            action="user.status_changed",
+            entity_type="user",
+            entity_id=updated.id,
+            entity_label=updated.email,
+            actor=auth_session.user,
+            company_id=updated.company_id,
+            company_name=updated.company.name if updated.company else None,
+            changes={"is_active": updated.is_active},
+        )
+        return updated
     except UserNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except (SelfActionForbiddenError, ForbiddenActionError) as exc:

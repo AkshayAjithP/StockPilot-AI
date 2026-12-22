@@ -98,7 +98,7 @@ class SalesOrderCreateIn(BaseModel):
     warehouse_id: uuid.UUID
     order_date: date
     requested_delivery_date: date | None = None
-    currency_code: str = Field(default="INR", min_length=3, max_length=3)
+    currency_code: str | None = Field(default=None, min_length=3, max_length=3)
     customer_reference: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=2000)
     delivery_instructions: str | None = Field(default=None, max_length=2000)
@@ -106,7 +106,9 @@ class SalesOrderCreateIn(BaseModel):
 
     @field_validator("currency_code")
     @classmethod
-    def _val_currency(cls, v: str) -> str:
+    def _val_currency(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         c = v.strip().upper()
         if len(c) != 3 or not c.isalpha():
             raise ValueError("currency_code must be a 3-letter ISO currency code.")
@@ -164,6 +166,9 @@ class GoodsIssueLineIn(BaseModel):
     sales_order_line_id: uuid.UUID
     issued_qty: Decimal | str | int
     remarks: str | None = Field(default=None, max_length=1000)
+    batch_number: str | None = Field(default=None, max_length=80)
+    serial_numbers: list[str] | None = None
+    bin_id: uuid.UUID | None = None
 
     @field_validator("issued_qty")
     @classmethod

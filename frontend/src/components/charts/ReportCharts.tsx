@@ -12,21 +12,10 @@ interface ChartShellProps {
 
 function ChartShell({ title, subtitle, emptyText = "No data available for the selected filters.", isEmpty, children, legend }: ChartShellProps) {
   return (
-    <div
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-lg)",
-        padding: "var(--space-4)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-3)",
-        minWidth: 0,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--space-3)", flexWrap: "wrap" }}>
+    <div className="sp-chart sp-card-surface">
+      <div className="sp-chart-heading">
         <div>
-          <h3 style={{ margin: 0, fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--color-text)" }}>{title}</h3>
+          <h3 className="sp-card-title">{title}</h3>
           {subtitle && (
             <p style={{ margin: "2px 0 0", fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>{subtitle}</p>
           )}

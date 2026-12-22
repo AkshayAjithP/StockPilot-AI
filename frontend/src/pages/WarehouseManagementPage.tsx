@@ -12,15 +12,16 @@ import { ApiError } from "../api/client";
 import { listCompaniesRequest } from "../api/companies";
 import {
   createWarehouseRequest,
-  listWarehousesRequest,
+  listWarehousesPaginatedRequest,
   updateWarehouseRequest,
   updateWarehouseStatusRequest,
 } from "../api/warehouses";
-import { Button, StatusBadge } from "../components/ui";
+import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import type { ManagedCompany } from "../types/companies";
 import type { Warehouse } from "../types/warehouses";
+import { suggestNextCodes } from "../utils/codeSuggestions";
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 
@@ -45,6 +46,9 @@ export function WarehouseManagementPage() {
   const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
@@ -77,6 +81,10 @@ export function WarehouseManagementPage() {
   }, [isSuperAdmin]);
 
   useEffect(() => {
+    setPage(1);
+  }, [companyFilter]);
+
+  useEffect(() => {
     if (!canManageMasterData) {
       setIsLoading(false);
       return;
@@ -86,10 +94,20 @@ export function WarehouseManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listWarehousesRequest(isSuperAdmin ? companyFilter : undefined)
+    listWarehousesPaginatedRequest({
+      company_id: isSuperAdmin ? companyFilter : undefined,
+      page,
+      page_size: pageSize,
+    })
       .then((data) => {
         if (!active) return;
-        setWarehouses(data);
+        const maxPage = Math.max(1, data.total_pages);
+        if (page > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setWarehouses(data.items);
+        setTotalItems(data.total);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -106,7 +124,7 @@ export function WarehouseManagementPage() {
     return () => {
       active = false;
     };
-  }, [canManageMasterData, isSuperAdmin, companyFilter]);
+  }, [canManageMasterData, isSuperAdmin, companyFilter, page, pageSize]);
 
   const companyNameById = useMemo(
     () => new Map(companies.map((c) => [c.id, c.name])),
@@ -406,15 +424,19 @@ export function WarehouseManagementPage() {
                   <label htmlFor="warehouse-code" className="sp-label">
                     Warehouse code
                   </label>
-                  <input
+                  <AutocompleteInput
                     id="warehouse-code"
                     name="code"
-                    type="text"
                     value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value);
+                    onChange={(nextVal) => {
+                      setCode(nextVal);
                       if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
                     }}
+                    suggestions={
+                      formMode === "create"
+                        ? suggestNextCodes("WH", warehouses.map((w) => w.code))
+                        : []
+                    }
                     placeholder="WH-CENTRAL-01"
                     className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
                     disabled={isSaving}
@@ -587,6 +609,16 @@ export function WarehouseManagementPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </section>

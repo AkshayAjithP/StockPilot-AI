@@ -13,12 +13,14 @@ import { ApiError } from "../api/client";
 import { listCompaniesRequest } from "../api/companies";
 import {
   createSupplierRequest,
-  listSuppliersRequest,
+  listSuppliersPaginatedRequest,
   updateSupplierRequest,
   updateSupplierStatusRequest,
 } from "../api/suppliers";
-import { Button, StatusBadge } from "../components/ui";
+import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
 import { Spinner } from "../components/ui/Spinner";
+import { COUNTRIES, getCitiesForCountry, getStatesForCountry } from "../config/locations";
+import { suggestNextCodes } from "../utils/codeSuggestions";
 import { useAuth } from "../context/AuthContext";
 import type { ManagedCompany } from "../types/companies";
 import type { Supplier } from "../types/suppliers";
@@ -37,6 +39,9 @@ export function SupplierManagementPage() {
   const canWrite = isSuperAdmin || currentUser?.role === "company_admin";
 
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [companies, setCompanies] = useState<ManagedCompany[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,13 +86,21 @@ export function SupplierManagementPage() {
 
   const loadSuppliers = useCallback(async () => {
     setLoadError(null);
-    const data = await listSuppliersRequest({
+    const data = await listSuppliersPaginatedRequest({
       search: searchQuery,
       company_id: isSuperAdmin ? companyFilter : undefined,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     });
-    setSuppliers(data);
-  }, [isSuperAdmin, searchQuery, companyFilter, statusFilter]);
+    const maxPage = Math.max(1, data.total_pages);
+    if (page > maxPage) {
+      setPage(maxPage);
+      return;
+    }
+    setSuppliers(data.items);
+    setTotalItems(data.total);
+  }, [isSuperAdmin, searchQuery, companyFilter, statusFilter, page, pageSize]);
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -95,6 +108,10 @@ export function SupplierManagementPage() {
       .then(setCompanies)
       .catch(() => {});
   }, [isSuperAdmin]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, companyFilter, statusFilter]);
 
   useEffect(() => {
     if (!canManageMasterData) {
@@ -106,14 +123,22 @@ export function SupplierManagementPage() {
     setIsLoading(true);
     setLoadError(null);
 
-    listSuppliersRequest({
+    listSuppliersPaginatedRequest({
       search: searchQuery,
       company_id: isSuperAdmin ? companyFilter : undefined,
       is_active: statusFilter,
+      page,
+      page_size: pageSize,
     })
       .then((data) => {
         if (!active) return;
-        setSuppliers(data);
+        const maxPage = Math.max(1, data.total_pages);
+        if (page > maxPage) {
+          setPage(maxPage);
+          return;
+        }
+        setSuppliers(data.items);
+        setTotalItems(data.total);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -130,7 +155,7 @@ export function SupplierManagementPage() {
     return () => {
       active = false;
     };
-  }, [canManageMasterData, isSuperAdmin, searchQuery, companyFilter, statusFilter]);
+  }, [canManageMasterData, isSuperAdmin, searchQuery, companyFilter, statusFilter, page, pageSize]);
 
   const companyNameById = useMemo(
     () => new Map(companies.map((c) => [c.id, c.name])),
@@ -465,17 +490,21 @@ export function SupplierManagementPage() {
                     Supplier code{" "}
                     <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
                   </label>
-                  <input
+                  <AutocompleteInput
                     id="supplier-code"
                     name="code"
-                    type="text"
                     required
                     aria-required="true"
                     value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value);
+                    onChange={(nextVal) => {
+                      setCode(nextVal);
                       if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
                     }}
+                    suggestions={
+                      formMode === "create"
+                        ? suggestNextCodes("SUP", suppliers.map((s) => s.code))
+                        : []
+                    }
                     placeholder="SUP-001"
                     className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
                     disabled={isSaving}
@@ -724,12 +753,12 @@ export function SupplierManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="supplier-city"
                     name="city"
-                    type="text"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={setCity}
+                    suggestions={getCitiesForCountry(country)}
                     placeholder="Austin"
                     className="sp-input"
                     disabled={isSaving}
@@ -745,12 +774,12 @@ export function SupplierManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="supplier-state"
                     name="state"
-                    type="text"
                     value={stateRegion}
-                    onChange={(e) => setStateRegion(e.target.value)}
+                    onChange={setStateRegion}
+                    suggestions={getStatesForCountry(country)}
                     placeholder="TX"
                     className="sp-input"
                     disabled={isSaving}
@@ -787,12 +816,12 @@ export function SupplierManagementPage() {
                       Optional
                     </span>
                   </div>
-                  <input
+                  <AutocompleteInput
                     id="supplier-country"
                     name="country"
-                    type="text"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
+                    onChange={setCountry}
+                    suggestions={COUNTRIES}
                     placeholder="United States"
                     className="sp-input"
                     disabled={isSaving}
@@ -996,6 +1025,16 @@ export function SupplierManagementPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </section>

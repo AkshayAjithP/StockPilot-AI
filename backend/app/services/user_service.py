@@ -273,8 +273,76 @@ def list_manageable_users(
     if is_active is not None:
         stmt = stmt.where(User.is_active.is_(is_active))
 
-    users = list(db.scalars(stmt.order_by(User.created_at.desc())).all())
+    users = list(db.scalars(stmt.order_by(User.created_at.desc(), User.id.asc())).all())
     return [_to_managed_user_out(u) for u in users]
+
+
+def list_manageable_users_paginated(
+    db: Session,
+    *,
+    actor: User,
+    search: str | None = None,
+    role: str | None = None,
+    company_id: uuid.UUID | None = None,
+    is_active: bool | None = None,
+    sort_by: str = "created_at",
+    sort_dir: str = "desc",
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[ManagedUserOut], int, int]:
+    from app.schemas.pagination import paginate_scalars
+
+    stmt = select(User).options(*_user_query_options())
+
+    if actor.role == UserRole.SUPERADMIN.value:
+        if company_id is not None:
+            stmt = stmt.where(User.company_id == company_id)
+    elif actor.role == UserRole.COMPANY_ADMIN.value:
+        if company_id is not None and company_id != actor.company_id:
+            return [], 0, 0
+        stmt = stmt.where(User.company_id == actor.company_id)
+    elif actor.role == UserRole.WAREHOUSE_MANAGER.value:
+        if company_id is not None and company_id != actor.company_id:
+            return [], 0, 0
+        actor_wh_ids = actor.assigned_warehouse_ids
+        if not actor_wh_ids:
+            return [], 0, 0
+        stmt = stmt.where(
+            User.company_id == actor.company_id,
+            User.role == UserRole.WAREHOUSE_STAFF.value,
+            User.warehouse_assignments.any(
+                UserWarehouseAssignment.warehouse_id.in_(actor_wh_ids)
+            ),
+        )
+    else:
+        raise ForbiddenActionError("You do not have permission to manage users.")
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        stmt = stmt.where(or_(User.full_name.ilike(term), User.email.ilike(term)))
+
+    if role and role.strip():
+        stmt = stmt.where(User.role == role.strip())
+
+    if is_active is not None:
+        stmt = stmt.where(User.is_active.is_(is_active))
+
+    col_map = {
+        "full_name": User.full_name,
+        "email": User.email,
+        "role": User.role,
+        "created_at": User.created_at,
+    }
+    col = col_map.get(sort_by, User.created_at)
+    primary = col.asc() if sort_dir == "asc" else col.desc()
+    rows, total, total_pages = paginate_scalars(
+        db,
+        stmt,
+        page=page,
+        page_size=page_size,
+        order_by_clauses=(primary, User.id.asc()),
+    )
+    return [_to_managed_user_out(u) for u in rows], total, total_pages
 
 
 def get_manageable_user(
