@@ -235,6 +235,7 @@ def commit_csv_import(
                     tax_id=row.get("tax_id") or None,
                     website=row.get("website") or None,
                     notes=row.get("notes") or None,
+                    is_active=True,
                     actor=actor,
                 )
             elif entity == "customers":

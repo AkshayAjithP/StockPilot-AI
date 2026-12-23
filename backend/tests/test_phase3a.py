@@ -105,6 +105,70 @@ def test_g13_csv_bulk_import_preview_commit_partial_and_rbac(client: TestClient,
     assert cd["created_count"] == 1 and cd["failed_count"] == 2
 
 
+def test_g13_csv_bulk_import_suppliers_valid_duplicates_and_invalid(client: TestClient, test_db_session: Session):
+    _, _, ca1, _, st1, *_ = _seed(test_db_session)
+
+    # Staff blocked from supplier import template
+    _login(client, st1.email)
+    assert client.get("/api/v1/imports/suppliers/template").status_code == 403
+
+    headers = _login(client, ca1.email)
+    tmpl = client.get("/api/v1/imports/suppliers/template")
+    assert tmpl.status_code == 200
+    assert "code,name,contact_person,email,phone,city,country" in tmpl.text
+
+    # 5 valid realistic suppliers
+    valid_csv = "\n".join([
+        "code,name,contact_person,email,phone,city,country",
+        "SUP-IMP-001,Meridian Industrial Supply,Priya Nair,orders@meridian-supply.example,+91-80-4012-3301,Bengaluru,India",
+        "SUP-IMP-002,Harborline Packaging Co.,David Chen,sales@harborline-pkg.example,+1-415-555-0142,San Francisco,USA",
+        "SUP-IMP-003,Nordic Fasteners GmbH,Lena Weber,export@nordic-fasteners.example,+49-40-5550192,Hamburg,Germany",
+        "SUP-IMP-004,Apex Precision Metals,Rohan Mehta,info@apexmetals.example,+91-22-6612-8800,Mumbai,India",
+        "SUP-IMP-005,Pacific Electronics Ltd.,Hannah Sato,quotes@pacificelec.example,+81-3-5550-0198,Tokyo,Japan",
+    ])
+    prev = client.post("/api/v1/imports/suppliers/preview", json={"csv_content": valid_csv}, headers=headers)
+    assert prev.status_code == 200, prev.text
+    assert prev.json()["valid_count"] == 5 and prev.json()["invalid_count"] == 0
+
+    commit = client.post("/api/v1/imports/suppliers/commit", json={"csv_content": valid_csv}, headers=headers)
+    assert commit.status_code == 200, commit.text
+    cd = commit.json()
+    assert cd["created_count"] == 5 and cd["failed_count"] == 0
+
+    # Verify created suppliers are active and persisted
+    sup_list = client.get("/api/v1/suppliers", headers=headers)
+    assert sup_list.status_code == 200
+    codes = {s["code"]: s for s in sup_list.json()}
+    for i in range(1, 6):
+        code = f"SUP-IMP-00{i}"
+        assert code in codes
+        assert codes[code]["is_active"] is True
+
+    # Mixed invalid / duplicate batch:
+    # - Row 1: duplicate of existing DB supplier SUP-IMP-001
+    # - Row 2: valid new supplier SUP-IMP-006
+    # - Row 3: duplicate inside CSV SUP-IMP-006
+    # - Row 4: missing required name
+    # - Row 5: invalid email format
+    mixed_csv = "\n".join([
+        "code,name,contact_person,email,phone,city,country",
+        "SUP-IMP-001,Dup Existing,Someone,dup@example.com,123,Delhi,India",
+        "SUP-IMP-006,Valid Six,Alex,six@example.com,456,Pune,India",
+        "SUP-IMP-006,Dup In File,Alex,six2@example.com,789,Pune,India",
+        "SUP-IMP-007,,No Name,noname@example.com,000,Kochi,India",
+        "SUP-IMP-008,Bad Email,Test,not-an-email,111,Chennai,India",
+    ])
+    prev2 = client.post("/api/v1/imports/suppliers/preview", json={"csv_content": mixed_csv}, headers=headers)
+    assert prev2.status_code == 200, prev2.text
+    p2 = prev2.json()
+    assert p2["valid_count"] == 1 and p2["invalid_count"] == 4
+
+    commit2 = client.post("/api/v1/imports/suppliers/commit", json={"csv_content": mixed_csv}, headers=headers)
+    assert commit2.status_code == 200, commit2.text
+    c2 = commit2.json()
+    assert c2["created_count"] == 1 and c2["failed_count"] == 4
+
+
 def test_g15_pdf_generation_multipage_and_rbac(client: TestClient, test_db_session: Session):
     _, _, ca1, ca2, st1, _, _, _, _, po1 = _seed(test_db_session)
 
