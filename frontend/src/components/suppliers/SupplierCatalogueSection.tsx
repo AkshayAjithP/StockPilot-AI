@@ -12,7 +12,7 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
+  CardHeader,
   Dialog,
   EmptyState,
   FilterBar,
@@ -138,30 +138,32 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
   }
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h3 className="text-base font-semibold text-slate-900">Supplier-Product Catalogue</h3>
-          <p className="text-xs text-slate-500">
-            Associate suppliers with products, supplier SKUs, current purchase prices, MOQ, lead times, and preferred status.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={loadCatalogue} disabled={loading}>
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-            Refresh
-          </Button>
-          {canManage && (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <PackagePlus size={14} aria-hidden="true" />
-              Link Product
+    <Card padding="none" className="sp-list-panel">
+      <CardHeader
+        title="Supplier-Product Catalogue"
+        description="Associate suppliers with products, supplier SKUs, current purchase prices, MOQ, lead times, and preferred status."
+        action={
+          <div className="sp-doc-buttons">
+            <Button variant="secondary" size="sm" onClick={loadCatalogue} disabled={loading}>
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              Refresh
             </Button>
-          )}
-        </div>
-      </div>
+            {canManage && (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <PackagePlus size={14} aria-hidden="true" />
+                Link Product
+              </Button>
+            )}
+          </div>
+        }
+      />
 
-      {feedback && <Alert variant="success">{feedback}</Alert>}
-      {error && <Alert variant="danger">{error}</Alert>}
+      {(feedback || error) && (
+        <div className="sp-list-note sp-inventory-stack">
+          {feedback && <Alert variant="success">{feedback}</Alert>}
+          {error && <Alert variant="danger">{error}</Alert>}
+        </div>
+      )}
 
       <FilterBar>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -217,67 +219,69 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
         />
       ) : (
         <>
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Supplier</th>
-                <th>Product</th>
-                <th>Supplier SKU</th>
-                <th>Price</th>
-                <th>MOQ / Lead</th>
-                <th>Status</th>
-                {canManage && <th className="text-right">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <div className="font-medium text-sm">{item.supplier.name}</div>
-                    <div className="text-xs text-slate-500">{item.supplier.code}</div>
-                  </td>
-                  <td>
-                    <div className="font-medium text-sm">{item.product.name}</div>
-                    <div className="text-xs text-slate-500">{item.product.sku}</div>
-                  </td>
-                  <td className="font-mono text-xs">{item.supplier_sku ?? "—"}</td>
-                  <td className="font-mono text-xs">
-                    {item.currency} {item.unit_price}
-                  </td>
-                  <td className="text-xs">
-                    {item.min_order_qty ?? "—"} / {item.lead_time_days !== null ? `${item.lead_time_days}d` : "—"}
-                  </td>
-                  <td>
-                    <div className="flex items-center gap-1">
-                      <StatusBadge variant={item.is_active ? "success" : "neutral"}>
-                        {item.is_active ? "Active" : "Inactive"}
-                      </StatusBadge>
-                      {item.is_preferred && <StatusBadge variant="warning">Preferred</StatusBadge>}
-                    </div>
-                  </td>
-                  {canManage && (
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1">
-                        {item.is_active && !item.is_preferred && (
-                          <Button size="sm" variant="secondary" onClick={() => handleSetPreferred(item.id)}>
-                            <Star size={13} aria-hidden="true" />
-                            Prefer
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleToggleStatus(item.id, item.is_active)}
-                        >
-                          {item.is_active ? "Deactivate" : "Activate"}
-                        </Button>
+          <div className="sp-table-wrap">
+            <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Supplier</th>
+                  <th role="columnheader">Product</th>
+                  <th role="columnheader">Supplier SKU</th>
+                  <th role="columnheader" className="sp-num-cell">Price</th>
+                  <th role="columnheader">MOQ / Lead</th>
+                  <th role="columnheader">Status</th>
+                  {canManage && <th role="columnheader">Actions</th>}
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {data.items.map((item) => (
+                  <tr role="row" key={item.id}>
+                    <td role="cell" className="sp-doc-party is-wide" data-label="Supplier">
+                      <div>{item.supplier.name}</div>
+                      <div className="sp-mono-code">{item.supplier.code}</div>
+                    </td>
+                    <td role="cell" className="sp-rec-lead">
+                      <strong>{item.product.name}</strong>
+                      <div className="sp-mono-code">{item.product.sku}</div>
+                    </td>
+                    <td role="cell" className="sp-rec-code" data-label="Supplier SKU"><span className="sp-mono-code">{item.supplier_sku ?? "—"}</span></td>
+                    <td role="cell" className="sp-num-cell" data-label="Price">
+                      {item.currency} {item.unit_price}
+                    </td>
+                    <td role="cell" data-label="MOQ / Lead">
+                      {item.min_order_qty ?? "—"} / {item.lead_time_days !== null ? `${item.lead_time_days}d` : "—"}
+                    </td>
+                    <td role="cell" className="sp-rec-mark">
+                      <div className="sp-badge-row">
+                        <StatusBadge variant={item.is_active ? "success" : "neutral"}>
+                          {item.is_active ? "Active" : "Inactive"}
+                        </StatusBadge>
+                        {item.is_preferred && <StatusBadge variant="warning">Preferred</StatusBadge>}
                       </div>
                     </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
+                    {canManage && (
+                      <td role="cell" className="sp-doc-actions">
+                        <div>
+                          {item.is_active && !item.is_preferred && (
+                            <Button size="sm" variant="ghost" onClick={() => handleSetPreferred(item.id)}>
+                              <Star size={13} aria-hidden="true" />
+                              Prefer
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleToggleStatus(item.id, item.is_active)}
+                          >
+                            {item.is_active ? "Deactivate" : "Activate"}
+                          </Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <Pagination
             page={data.page}
@@ -294,7 +298,7 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
         title="Link Supplier & Product"
         description="Current commercial terms do not modify historical purchase orders."
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
+        <form onSubmit={handleCreateSubmit} className="sp-form-stack">
           {formError && <Alert variant="danger">{formError}</Alert>}
           <FormField label="Supplier" required>
             <Select value={formSupplierId} onChange={(e) => setFormSupplierId(e.target.value)}>
@@ -316,7 +320,7 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
               ))}
             </Select>
           </FormField>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sp-form-grid">
             <FormField label="Supplier SKU">
               <Input value={formSku} onChange={(e) => setFormSku(e.target.value)} placeholder="e.g. SUPA-1001" />
             </FormField>
@@ -324,7 +328,7 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
               <Input value={formCurrency} onChange={(e) => setFormCurrency(e.target.value)} placeholder="Default: company base" maxLength={3} />
             </FormField>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sp-form-grid is-thirds">
             <FormField label="Unit Price" required>
               <Input type="number" step="0.000001" min="0" value={formPrice} onChange={(e) => setFormPrice(e.target.value)} />
             </FormField>
@@ -335,11 +339,11 @@ export function SupplierCatalogueSection({ suppliers, products }: SupplierCatalo
               <Input type="number" min="0" value={formLead} onChange={(e) => setFormLead(e.target.value)} />
             </FormField>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={formPreferred} onChange={(e) => setFormPreferred(e.target.checked)} />
+          <label className="sp-receipt-override">
+            <input type="checkbox" className="sp-check-control" checked={formPreferred} onChange={(e) => setFormPreferred(e.target.checked)} />
             Mark as preferred supplier for this product
           </label>
-          <div className="flex justify-end gap-2">
+          <div className="sp-form-actions">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>

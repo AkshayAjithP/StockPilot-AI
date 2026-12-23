@@ -18,7 +18,7 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
+  CardHeader,
   Dialog,
   EmptyState,
   FilterBar,
@@ -40,12 +40,12 @@ interface CycleCountingTabProps {
   onInventoryChanged: () => void;
 }
 
-const STATUS_VARIANTS: Record<string, "primary" | "neutral" | "success" | "danger" | "warning"> = {
+const STATUS_VARIANTS: Record<string, "info" | "primary" | "neutral" | "success" | "danger" | "warning"> = {
   DRAFT: "neutral",
-  IN_PROGRESS: "primary",
+  IN_PROGRESS: "info",
   PENDING_REVIEW: "warning",
   COMPLETED: "success",
-  CANCELLED: "danger",
+  CANCELLED: "neutral",
 };
 
 export function CycleCountingTab({
@@ -206,31 +206,33 @@ export function CycleCountingTab({
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Inventory Cycle Counting</h3>
-            <p className="text-xs text-slate-500">
-              Compare physical counts against authoritative snapshots. Variances reconcile exclusively through G-07 Adjustment Approvals.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={loadSessions} disabled={loading}>
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-              Refresh
-            </Button>
-            {isManager && (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus size={14} aria-hidden="true" />
-                New Count Session
-              </Button>
-            )}
-          </div>
-        </div>
+    <div className="sp-inventory-stack">
+      <Card padding="none" className="sp-list-panel">
+        <CardHeader
+          title="Inventory Cycle Counting"
+          description="Compare physical counts against authoritative snapshots. Variances reconcile exclusively through G-07 Adjustment Approvals."
+          action={
+            <div className="sp-doc-buttons">
+                <Button variant="secondary" size="sm" onClick={loadSessions} disabled={loading}>
+                  <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                  Refresh
+                </Button>
+                {isManager && (
+                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus size={14} aria-hidden="true" />
+                    New Count Session
+                  </Button>
+                )}
+            </div>
+          }
+        />
 
-        {feedback && <Alert variant="success">{feedback}</Alert>}
-        {error && <Alert variant="danger">{error}</Alert>}
+        {(feedback || error) && (
+          <div className="sp-list-note sp-inventory-stack">
+            {feedback && <Alert variant="success">{feedback}</Alert>}
+            {error && <Alert variant="danger">{error}</Alert>}
+          </div>
+        )}
 
         <FilterBar>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -289,44 +291,48 @@ export function CycleCountingTab({
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Session #</th>
-                  <th>Name</th>
-                  <th>Warehouse</th>
-                  <th>Progress</th>
-                  <th>Discrepancies</th>
-                  <th>Status</th>
-                  <th className="text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="font-mono text-xs">{item.session_number}</td>
-                    <td>{item.name}</td>
-                    <td>{item.warehouse.code}</td>
-                    <td className="text-xs">
-                      {item.counted_lines} / {item.total_lines}
-                    </td>
-                    <td className="text-xs">
-                      {item.discrepancy_lines} ({item.unresolved_lines} unresolved)
-                    </td>
-                    <td>
-                      <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
-                        {item.status.replace("_", " ")}
-                      </StatusBadge>
-                    </td>
-                    <td className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => openSession(item.id)}>
-                        Open
-                      </Button>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-count-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Session #</th>
+                    <th role="columnheader">Name</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader" className="sp-num-cell">Progress</th>
+                    <th role="columnheader">Discrepancies</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {data.items.map((item) => (
+                    <tr role="row" key={item.id}>
+                      <td role="cell" className="sp-rec-lead sp-rec-long"><strong className="sp-mono-code">{item.session_number}</strong></td>
+                      <td role="cell" className="sp-doc-party" data-label="Name">{item.name}</td>
+                      <td role="cell" className="sp-mono-code" data-label="Warehouse">{item.warehouse.code}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Progress">
+                        {item.counted_lines} / {item.total_lines}
+                      </td>
+                      <td role="cell" data-label="Discrepancies">
+                        {item.discrepancy_lines} ({item.unresolved_lines} unresolved)
+                      </td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
+                          {item.status.replace("_", " ")}
+                        </StatusBadge>
+                      </td>
+                      <td role="cell" className="sp-doc-actions">
+                        <div>
+                          <Button variant="ghost" size="sm" onClick={() => openSession(item.id)}>
+                            Open
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={data.page}
@@ -345,7 +351,7 @@ export function CycleCountingTab({
         title="New Cycle Count Session"
         description="Define the warehouse and scope. No stock changes occur during counting."
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
+        <form onSubmit={handleCreateSubmit} className="sp-form-stack">
           {createError && <Alert variant="danger">{createError}</Alert>}
           <FormField label="Session Name" required>
             <Input
@@ -377,8 +383,7 @@ export function CycleCountingTab({
             <FormField label="Products" required>
               <select
                 multiple
-                className="w-full rounded border p-2 text-sm"
-                style={{ minHeight: "100px" }}
+                className="sp-input sp-select-list"
                 value={selectedProdIds}
                 onChange={(e) =>
                   setSelectedProdIds(Array.from(e.target.selectedOptions, (o) => o.value))
@@ -392,9 +397,10 @@ export function CycleCountingTab({
               </select>
             </FormField>
           )}
-          <label className="flex items-center gap-2 text-sm">
+          <label className="sp-receipt-override">
             <input
               type="checkbox"
+              className="sp-check-control"
               checked={blindCount}
               onChange={(e) => setBlindCount(e.target.checked)}
             />
@@ -407,7 +413,7 @@ export function CycleCountingTab({
               onChange={(e) => setDescription(e.target.value)}
             />
           </FormField>
-          <div className="flex justify-end gap-2">
+          <div className="sp-form-actions">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
@@ -424,150 +430,158 @@ export function CycleCountingTab({
         onClose={() => setActiveDetail(null)}
         title={activeDetail ? `${activeDetail.session_number} — ${activeDetail.name}` : ""}
         description={activeDetail ? `${activeDetail.warehouse.code} · Status: ${activeDetail.status}` : undefined}
-        size="lg"
+        size="xl"
       >
         {activeDetail && (
-          <div className="space-y-4">
-            {detailError && <Alert variant="danger">{detailError}</Alert>}
-
-            <div className="flex flex-wrap gap-2">
-              {isManager && activeDetail.status === "DRAFT" && (
-                <Button
-                  size="sm"
-                  isLoading={busyAction}
-                  onClick={() =>
-                    runSessionAction(
-                      () => startCycleCount(activeDetail.id),
-                      "Counting started and system snapshot captured."
-                    )
-                  }
-                >
-                  Start Counting &amp; Snapshot
-                </Button>
-              )}
-              {activeDetail.status === "IN_PROGRESS" && (
-                <Button
-                  size="sm"
-                  isLoading={busyAction}
-                  onClick={() =>
-                    runSessionAction(
-                      () => submitCycleCount(activeDetail.id),
-                      "Counts submitted for review."
-                    )
-                  }
-                >
-                  Submit for Review
-                </Button>
-              )}
-              {isManager && activeDetail.status === "PENDING_REVIEW" && (
-                <>
-                  <Button size="sm" variant="secondary" isLoading={busyAction} onClick={handleReconcile}>
-                    Send Variances to G-07
-                  </Button>
-                  <Button
-                    size="sm"
-                    isLoading={busyAction}
-                    onClick={() =>
-                      runSessionAction(
-                        () => completeCycleCount(activeDetail.id),
-                        "Cycle count session completed."
-                      )
-                    }
-                  >
-                    Complete Session
-                  </Button>
-                </>
-              )}
-              {isManager && activeDetail.status !== "COMPLETED" && activeDetail.status !== "CANCELLED" && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  isLoading={busyAction}
-                  onClick={() =>
-                    runSessionAction(
-                      () => cancelCycleCount(activeDetail.id, "Cancelled by reviewer"),
-                      "Cycle count session cancelled."
-                    )
-                  }
-                >
-                  Cancel Session
-                </Button>
-              )}
+          <div className="sp-doc">
+            <div className="sp-doc-header">
+              {detailError && <Alert variant="danger">{detailError}</Alert>}
+              <div className="sp-doc-bar">
+                <div className="sp-doc-buttons">
+                  {isManager && activeDetail.status === "DRAFT" && (
+                    <Button
+                      size="sm"
+                      isLoading={busyAction}
+                      onClick={() =>
+                        runSessionAction(
+                          () => startCycleCount(activeDetail.id),
+                          "Counting started and system snapshot captured."
+                        )
+                      }
+                    >
+                      Start Counting &amp; Snapshot
+                    </Button>
+                  )}
+                  {activeDetail.status === "IN_PROGRESS" && (
+                    <Button
+                      size="sm"
+                      isLoading={busyAction}
+                      onClick={() =>
+                        runSessionAction(
+                          () => submitCycleCount(activeDetail.id),
+                          "Counts submitted for review."
+                        )
+                      }
+                    >
+                      Submit for Review
+                    </Button>
+                  )}
+                  {isManager && activeDetail.status === "PENDING_REVIEW" && (
+                    <>
+                      <Button size="sm" variant="secondary" isLoading={busyAction} onClick={handleReconcile}>
+                        Send Variances to G-07
+                      </Button>
+                      <Button
+                        size="sm"
+                        isLoading={busyAction}
+                        onClick={() =>
+                          runSessionAction(
+                            () => completeCycleCount(activeDetail.id),
+                            "Cycle count session completed."
+                          )
+                        }
+                      >
+                        Complete Session
+                      </Button>
+                    </>
+                  )}
+                  {isManager && activeDetail.status !== "COMPLETED" && activeDetail.status !== "CANCELLED" && (
+                    <div className="sp-doc-cancel">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        isLoading={busyAction}
+                        onClick={() =>
+                          runSessionAction(
+                            () => cancelCycleCount(activeDetail.id, "Cancelled by reviewer"),
+                            "Cycle count session cancelled."
+                          )
+                        }
+                      >
+                        Cancel Session
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Snapshot</th>
-                  <th>Counted</th>
-                  <th>Variance</th>
-                  <th>G-07 Request</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeDetail.lines.map((ln) => (
-                  <tr key={ln.id}>
-                    <td>
-                      <div className="font-medium text-sm">{ln.product.name}</div>
-                      <div className="text-xs text-slate-500">{ln.product.sku} · {ln.uom}</div>
-                    </td>
-                    <td className="font-mono text-xs">
-                      {ln.system_on_hand_snapshot ?? (activeDetail.blind_count && activeDetail.status === "IN_PROGRESS" ? "Hidden" : "—")}
-                    </td>
-                    <td>
-                      {activeDetail.status === "IN_PROGRESS" ? (
-                        <div className="flex items-center gap-1">
-                          <Input
-                            type="number"
-                            step="0.0001"
-                            min="0"
-                            style={{ width: "96px" }}
-                            value={entryDrafts[ln.id] ?? ""}
-                            onChange={(e) =>
-                              setEntryDrafts((prev) => ({ ...prev, [ln.id]: e.target.value }))
-                            }
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busyAction}
-                            onClick={() => handleSaveLine(ln.id)}
-                          >
-                            Save
-                          </Button>
-                        </div>
-                      ) : (
-                        <span className="font-mono text-xs">{ln.counted_qty ?? "—"}</span>
-                      )}
-                    </td>
-                    <td className="font-mono text-xs">
-                      {ln.variance_qty ?? (activeDetail.blind_count && activeDetail.status === "IN_PROGRESS" ? "Hidden" : "—")}
-                    </td>
-                    <td className="text-xs">
-                      {ln.adjustment_request_number ? (
-                        <div>
-                          <div className="font-mono">{ln.adjustment_request_number}</div>
-                          <StatusBadge
-                            variant={
-                              ln.adjustment_request_status === "APPROVED"
-                                ? "success"
-                                : ln.adjustment_request_status === "REJECTED"
-                                ? "danger"
-                                : "warning"
-                            }
-                          >
-                            {ln.adjustment_request_status}
-                          </StatusBadge>
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-lines sp-count-lines" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Snapshot</th>
+                    <th role="columnheader" className="sp-num-cell">Counted</th>
+                    <th role="columnheader" className="sp-num-cell">Variance</th>
+                    <th role="columnheader" className="sp-rule-left">G-07 Request</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {activeDetail.lines.map((ln) => (
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-product">
+                        <strong>{ln.product.name}</strong>
+                        <div>
+                          <span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}
+                        </div>
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-rule-left" data-label="Snapshot">
+                        {ln.system_on_hand_snapshot ?? (activeDetail.blind_count && activeDetail.status === "IN_PROGRESS" ? "Hidden" : "—")}
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-count-entry" data-label="Counted">
+                        {activeDetail.status === "IN_PROGRESS" ? (
+                          <div className="sp-count-field">
+                            <Input
+                              type="number"
+                              step="0.0001"
+                              min="0"
+                              value={entryDrafts[ln.id] ?? ""}
+                              onChange={(e) =>
+                                setEntryDrafts((prev) => ({ ...prev, [ln.id]: e.target.value }))
+                              }
+                            />
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyAction}
+                              onClick={() => handleSaveLine(ln.id)}
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        ) : (
+                          <span>{ln.counted_qty ?? "—"}</span>
+                        )}
+                      </td>
+                      <td role="cell" className="sp-num-cell" data-label="Variance">
+                        {ln.variance_qty ?? (activeDetail.blind_count && activeDetail.status === "IN_PROGRESS" ? "Hidden" : "—")}
+                      </td>
+                      <td role="cell" className="sp-line-ref sp-rule-left" data-label="G-07 Request">
+                        {ln.adjustment_request_number ? (
+                          <div className="sp-doc-facts">
+                            <div className="sp-mono-code">{ln.adjustment_request_number}</div>
+                            <StatusBadge
+                              variant={
+                                ln.adjustment_request_status === "APPROVED"
+                                  ? "success"
+                                  : ln.adjustment_request_status === "REJECTED"
+                                  ? "danger"
+                                  : "warning"
+                              }
+                            >
+                              {ln.adjustment_request_status}
+                            </StatusBadge>
+                          </div>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </Dialog>

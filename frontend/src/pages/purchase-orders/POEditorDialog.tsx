@@ -279,7 +279,7 @@ export function POEditorDialog({
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="sp-inventory-stack">
+      <form id={formId} onSubmit={handleSubmit} className="sp-inventory-stack sp-po-editor">
         {error && <Alert variant="danger">{error}</Alert>}
 
         <div className="sp-po-header-grid">

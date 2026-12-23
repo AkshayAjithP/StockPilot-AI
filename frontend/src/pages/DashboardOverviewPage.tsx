@@ -2,15 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
-  AlertTriangle,
-  ArrowLeftRight,
   Boxes,
   Calendar,
-  Package,
   RefreshCw,
-  ShoppingBag,
-  ShoppingCart,
-  Warehouse as WarehouseIcon,
 } from "lucide-react";
 import { listCompaniesRequest } from "../api/companies";
 import { ApiError } from "../api/client";
@@ -21,7 +15,7 @@ import {
   HorizontalBarChart,
   MovementTrendChart,
 } from "../components/charts/ReportCharts";
-import { Button, Skeleton, StatCard, StatusBadge } from "../components/ui";
+import { Button, Skeleton, StatCard, StatusBadge, StockLevelBar } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useWarehouseContext } from "../context/WarehouseContext";
 import type { ManagedCompany } from "../types/companies";
@@ -252,19 +246,9 @@ export function DashboardOverviewPage() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
+    <div className="sp-overview">
       {/* Header */}
-      <div
-        className="sp-page-header"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: "var(--space-4)",
-          flexWrap: "wrap",
-          marginBottom: 0,
-        }}
-      >
+      <div className="sp-page-header sp-overview-header">
         <div>
           <h1 className="sp-page-title">
             Welcome, {user?.full_name ?? "Administrator"}
@@ -275,7 +259,7 @@ export function DashboardOverviewPage() {
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+        <div className="sp-page-header-actions">
           <Link to="/dashboard/reports" className="sp-btn sp-btn-secondary">
             View Full Reports
           </Link>
@@ -296,17 +280,10 @@ export function DashboardOverviewPage() {
         aria-label="Dashboard filters"
         className="sp-overview-filters"
       >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "var(--space-3)",
-            alignItems: "flex-end",
-          }}
-        >
-          <div className="sp-field" style={{ minWidth: 160, margin: 0 }}>
+        <div className="sp-overview-filter-row">
+          <div className="sp-field">
             <label htmlFor="overview-date-preset" className="sp-label">
-              <Calendar size={13} style={{ display: "inline", marginRight: 5, verticalAlign: "-2px" }} aria-hidden="true" />
+              <Calendar size={16} aria-hidden="true" />
               Activity period
             </label>
             <select
@@ -324,7 +301,7 @@ export function DashboardOverviewPage() {
 
           {datePreset === "custom" && (
             <>
-              <div className="sp-field" style={{ minWidth: 150, margin: 0 }}>
+              <div className="sp-field">
                 <label htmlFor="overview-date-from" className="sp-label">
                   From
                 </label>
@@ -336,7 +313,7 @@ export function DashboardOverviewPage() {
                   onChange={(e) => setDateFrom(e.target.value)}
                 />
               </div>
-              <div className="sp-field" style={{ minWidth: 150, margin: 0 }}>
+              <div className="sp-field">
                 <label htmlFor="overview-date-to" className="sp-label">
                   To
                 </label>
@@ -352,7 +329,7 @@ export function DashboardOverviewPage() {
           )}
 
           {isSuperAdmin && (
-            <div className="sp-field" style={{ minWidth: 200, margin: 0 }}>
+            <div className="sp-field">
               <label htmlFor="overview-company" className="sp-label">
                 Company
               </label>
@@ -375,7 +352,7 @@ export function DashboardOverviewPage() {
             </div>
           )}
 
-          <div className="sp-field" style={{ minWidth: 200, margin: 0 }}>
+          <div className="sp-field">
             <label htmlFor="overview-warehouse" className="sp-label">
               Warehouse
             </label>
@@ -397,12 +374,12 @@ export function DashboardOverviewPage() {
                 ))}
             </select>
           </div>
-        </div>
 
-        <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-          Date filters apply to activity charts and top products ({dateFrom} to {dateTo}).
-          Stock balances, open orders, and in-transit transfers reflect live current state.
-        </p>
+          <p className="sp-overview-note">
+            Date filters apply to activity charts and top products ({dateFrom} to {dateTo}).
+            Stock balances, open orders, and in-transit transfers reflect live current state.
+          </p>
+        </div>
 
         {dateError && (
           <div className="sp-alert sp-alert-danger" role="alert">
@@ -414,8 +391,8 @@ export function DashboardOverviewPage() {
 
       {/* Error State */}
       {error && !isLoading && (
-        <div className="sp-alert sp-alert-danger" role="alert" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "var(--space-3)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+        <div className="sp-alert sp-alert-danger sp-overview-error" role="alert">
+          <div>
             <AlertCircle size={18} aria-hidden="true" />
             <span>{error}</span>
           </div>
@@ -428,26 +405,18 @@ export function DashboardOverviewPage() {
       {/* Empty State */}
       {isEmptyWorkspace ? (
         <section
-          className="sp-card"
+          className="sp-card sp-overview-empty"
           aria-label="No operational data yet"
-          style={{
-            padding: "var(--space-6)",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "var(--space-3)",
-          }}
         >
-          <Boxes size={36} color="var(--color-text-muted)" aria-hidden="true" />
-          <h2 style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 600 }}>
+          <Boxes size={32} aria-hidden="true" />
+          <h2 className="sp-card-title">
             No operational data yet
           </h2>
-          <p style={{ margin: 0, maxWidth: 520, color: "var(--color-text-secondary)", fontSize: "var(--text-sm)" }}>
+          <p>
             Once warehouses, products, and stock transactions are configured for this workspace,
             live KPIs, stock trends, and alerts will appear here automatically.
           </p>
-          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center", marginTop: "var(--space-2)" }}>
+          <div className="sp-overview-empty-actions">
             {isSuperAdmin && (
               <Link to="/dashboard/companies" className="sp-btn sp-btn-secondary">
                 Manage Companies
@@ -463,31 +432,148 @@ export function DashboardOverviewPage() {
         </section>
       ) : (
         <>
-          {/* Primary Executive KPI Grid */}
-          <section
-            aria-label="Executive key metrics"
-            className="sp-metrics"
-          >
-            <Link to="/dashboard/products">
-              <StatCard
-                label="Active Products"
-                value={fmtCount(overview?.total_products)}
-                subtext="Catalog SKUs in scope"
-                icon={<Package size={18} />}
-                isLoading={isLoading}
-              />
-            </Link>
+          <div className="sp-card-surface sp-overview-panel">
+            {/* Needs action */}
+            <section aria-label="Needs action" className="sp-overview-actions">
+              <Link to="/dashboard/inventory">
+                <StatCard
+                  label="Out of Stock"
+                  value={fmtCount(overview?.out_of_stock_count)}
+                  subtext="Zero on-hand stock rows"
+                  tone={overview && overview.out_of_stock_count > 0 ? "danger" : "default"}
+                  isLoading={isLoading}
+                />
+              </Link>
 
-            <Link to="/dashboard/warehouses">
-              <StatCard
-                label="Warehouses"
-                value={fmtCount(overview?.total_warehouses)}
-                subtext="Active locations in scope"
-                icon={<WarehouseIcon size={18} />}
-                isLoading={isLoading}
-              />
-            </Link>
+              <Link to="/dashboard/inventory">
+                <StatCard
+                  label="Low Stock Alerts"
+                  value={fmtCount(overview?.low_stock_count)}
+                  subtext="At or below threshold"
+                  tone={overview && overview.low_stock_count > 0 ? "warning" : "default"}
+                  isLoading={isLoading}
+                />
+              </Link>
 
+              <Link to="/dashboard/purchase-orders">
+                <StatCard
+                  label="Open Purchase Orders"
+                  value={fmtCount(overview?.open_purchase_orders)}
+                  subtext={
+                    overview
+                      ? `Incoming qty: ${fmtQty(overview.total_incoming_qty)}`
+                      : "Submitted, approved & partial"
+                  }
+                  isLoading={isLoading}
+                />
+              </Link>
+
+              <Link to="/dashboard/sales-orders">
+                <StatCard
+                  label="Outstanding Sales Orders"
+                  value={fmtCount(overview?.outstanding_sales_orders)}
+                  subtext="Submitted, approved & partial"
+                  isLoading={isLoading}
+                />
+              </Link>
+
+              <Link to="/dashboard/stock-transfers">
+                <StatCard
+                  label="In-Transit Transfers"
+                  value={fmtCount(overview?.transfers_in_transit_count)}
+                  subtext={
+                    overview
+                      ? `In-transit qty: ${fmtQty(overview.transfers_in_transit_qty)}`
+                      : "Dispatched, awaiting receipt"
+                  }
+                  isLoading={isLoading}
+                />
+              </Link>
+            </section>
+
+            {/* Low Stock Watchlist Table */}
+            <section aria-label="Low stock watchlist">
+              <div className="sp-attention-header">
+                <div>
+                  <h2 className="sp-card-title">
+                    Stock Attention List
+                  </h2>
+                  <p className="sp-card-desc">
+                    Products currently low or out of stock across permitted warehouses
+                  </p>
+                </div>
+                <Link to="/dashboard/inventory" className="sp-btn sp-btn-secondary">
+                  Open Inventory
+                </Link>
+              </div>
+
+              {isLoading ? (
+                <div className="sp-attention-loading">
+                  <Skeleton height="28px" width="100%" />
+                  <Skeleton height="28px" width="100%" />
+                  <Skeleton height="28px" width="100%" />
+                </div>
+              ) : lowStockProducts.length === 0 ? (
+                <div className="sp-attention-empty">
+                  No low-stock or out-of-stock alerts right now.
+                </div>
+              ) : (
+                <div className="sp-table-wrap">
+                  <table className="sp-table sp-ruled-list sp-attention-table" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th role="columnheader">SKU</th>
+                        <th role="columnheader">Product</th>
+                        <th role="columnheader">Warehouse</th>
+                        <th role="columnheader" className="sp-num-cell">On Hand</th>
+                        <th role="columnheader" className="sp-num-cell">Threshold</th>
+                        <th role="columnheader" className="sp-num-cell">Available</th>
+                        <th role="columnheader" className="sp-num-cell">Incoming</th>
+                        <th role="columnheader">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {lowStockProducts.map((item) => (
+                        <tr role="row" key={`${item.warehouse_id}-${item.product_id}`}>
+                          <td role="cell" className="sp-mono-code sp-attention-sku">
+                            {item.sku}
+                          </td>
+                          <td role="cell" className="sp-attention-product">{item.product_name}</td>
+                          <td role="cell" className="sp-attention-site">
+                            {item.warehouse_name}{" "}
+                            <span className="sp-attention-code">
+                              ({item.warehouse_code})
+                            </span>
+                          </td>
+                          <td role="cell" className="sp-num-cell sp-attention-qty">
+                            <strong>{fmtQty(item.on_hand_qty)}</strong>
+                            <StockLevelBar onHand={item.on_hand_qty} threshold={item.low_stock_threshold} />
+                          </td>
+                          <td role="cell" className="sp-num-cell sp-attention-threshold">
+                            {fmtQty(item.low_stock_threshold)}
+                          </td>
+                          <td role="cell" className="sp-num-cell sp-attention-available">
+                            {fmtQty(item.available_qty)}
+                          </td>
+                          <td role="cell" className="sp-num-cell sp-attention-incoming">
+                            {fmtQty(item.incoming_qty)}
+                          </td>
+                          <td role="cell" className="sp-attention-status">
+                            <StatusBadge variant={item.stock_status === "OUT_OF_STOCK" ? "danger" : "warning"} dot>
+                              {item.stock_status === "OUT_OF_STOCK" ? "Out of Stock" : "Low Stock"}
+                            </StatusBadge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Totals */}
+          <section aria-label="Executive key metrics" className="sp-overview-totals">
             <Link to="/dashboard/inventory">
               <StatCard
                 label="On-Hand Stock"
@@ -497,259 +583,125 @@ export function DashboardOverviewPage() {
                     ? `Available: ${fmtQty(overview.total_available_qty)} · Reserved: ${fmtQty(overview.total_reserved_qty)}`
                     : "Available and reserved units"
                 }
-                icon={<Boxes size={18} />}
-                tone="primary"
                 isLoading={isLoading}
               />
             </Link>
 
-            <Link to="/dashboard/inventory">
+            <Link to="/dashboard/products">
               <StatCard
-                label="Low Stock Alerts"
-                value={fmtCount(overview?.low_stock_count)}
-                subtext="At or below threshold"
-                icon={<AlertTriangle size={18} />}
-                tone={overview && overview.low_stock_count > 0 ? "warning" : "default"}
+                label="Active Products"
+                value={fmtCount(overview?.total_products)}
+                subtext="Catalog SKUs in scope"
                 isLoading={isLoading}
               />
             </Link>
 
-            <Link to="/dashboard/inventory">
+            <Link to="/dashboard/warehouses">
               <StatCard
-                label="Out of Stock"
-                value={fmtCount(overview?.out_of_stock_count)}
-                subtext="Zero on-hand stock rows"
-                icon={<AlertCircle size={18} />}
-                tone={overview && overview.out_of_stock_count > 0 ? "danger" : "default"}
-                isLoading={isLoading}
-              />
-            </Link>
-
-            <Link to="/dashboard/purchase-orders">
-              <StatCard
-                label="Open Purchase Orders"
-                value={fmtCount(overview?.open_purchase_orders)}
-                subtext={
-                  overview
-                    ? `Incoming qty: ${fmtQty(overview.total_incoming_qty)}`
-                    : "Submitted, approved & partial"
-                }
-                icon={<ShoppingCart size={18} />}
-                isLoading={isLoading}
-              />
-            </Link>
-
-            <Link to="/dashboard/sales-orders">
-              <StatCard
-                label="Outstanding Sales Orders"
-                value={fmtCount(overview?.outstanding_sales_orders)}
-                subtext="Submitted, approved & partial"
-                icon={<ShoppingBag size={18} />}
-                isLoading={isLoading}
-              />
-            </Link>
-
-            <Link to="/dashboard/stock-transfers">
-              <StatCard
-                label="In-Transit Transfers"
-                value={fmtCount(overview?.transfers_in_transit_count)}
-                subtext={
-                  overview
-                    ? `In-transit qty: ${fmtQty(overview.transfers_in_transit_qty)}`
-                    : "Dispatched, awaiting receipt"
-                }
-                icon={<ArrowLeftRight size={18} />}
+                label="Warehouses"
+                value={fmtCount(overview?.total_warehouses)}
+                subtext="Active locations in scope"
                 isLoading={isLoading}
               />
             </Link>
           </section>
 
-          {/* Charts Row 1: Stock Movements + Warehouse Distribution */}
-          <section
-            aria-label="Inventory trends and distribution"
-            className="sp-charts"
-          >
-            {isLoading ? (
-              <>
-                <div className="sp-card" style={{ padding: "var(--space-4)" }}>
-                  <Skeleton height="220px" width="100%" />
-                </div>
-                <div className="sp-card" style={{ padding: "var(--space-4)" }}>
-                  <Skeleton height="220px" width="100%" />
-                </div>
-              </>
-            ) : (
-              <>
-                <MovementTrendChart
-                  title="Stock Movements Over Time"
-                  subtitle={`Incoming vs. outgoing quantities (${dateFrom} to ${dateTo})`}
-                  data={stockMovements}
-                />
-                <HorizontalBarChart
-                  title="Warehouse On-Hand Stock"
-                  subtitle="Current physical stock distribution by location"
-                  items={warehouseBarItems}
-                  color="var(--color-primary)"
-                  emptyText="No warehouse stock balances recorded yet."
-                />
-              </>
-            )}
-          </section>
-
-          {/* Charts Row 2: Purchase & Sales Activity */}
-          <section
-            aria-label="Procurement and sales activity"
-            className="sp-charts"
-          >
-            {isLoading ? (
-              <>
-                <div className="sp-card" style={{ padding: "var(--space-4)" }}>
-                  <Skeleton height="200px" width="100%" />
-                </div>
-                <div className="sp-card" style={{ padding: "var(--space-4)" }}>
-                  <Skeleton height="200px" width="100%" />
-                </div>
-              </>
-            ) : (
-              <>
-                <ActivityBarChart
-                  title="Purchase Order Activity"
-                  subtitle={`Order count by period (${dateFrom} to ${dateTo})`}
-                  data={purchaseActivity}
-                  metric="order_count"
-                  metricLabel="Purchase orders"
-                  color="var(--color-primary)"
-                />
-                <ActivityBarChart
-                  title="Sales Order Activity"
-                  subtitle={`Order count by period (${dateFrom} to ${dateTo})`}
-                  data={salesActivity}
-                  metric="order_count"
-                  metricLabel="Sales orders"
-                  color="var(--color-success)"
-                />
-              </>
-            )}
-          </section>
-
-          {/* Top Products Row */}
-          <section
-            aria-label="Top products"
-            className="sp-charts"
-          >
-            {!isLoading && (
-              <>
-                <HorizontalBarChart
-                  title="Top Purchased Products"
-                  subtitle={`Accepted received quantity (${dateFrom} to ${dateTo})`}
-                  items={topPurchasedItems}
-                  color="var(--color-primary)"
-                  emptyText="No accepted purchase receipts in this period."
-                />
-                <HorizontalBarChart
-                  title="Top Fulfilled Sales Products"
-                  subtitle={`Fulfilled quantity (${dateFrom} to ${dateTo})`}
-                  items={topSoldItems}
-                  color="var(--color-success)"
-                  emptyText="No fulfilled sales orders in this period."
-                />
-              </>
-            )}
-          </section>
-
-          {/* Low Stock Watchlist Table */}
-          <section
-            aria-label="Low stock watchlist"
-            className="sp-card-surface sp-table-card"
-          >
-            <div
-              style={{
-                padding: "var(--space-4)",
-                borderBottom: "1px solid var(--color-border)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "var(--space-3)",
-                flexWrap: "wrap",
-              }}
+          <div className="sp-card-surface sp-overview-panel sp-overview-charts">
+            {/* Charts Row 1: Stock Movements + Warehouse Distribution */}
+            <section
+              aria-label="Inventory trends and distribution"
+              className="sp-charts sp-charts-lead"
             >
-              <div>
-                <h2 style={{ margin: 0, fontSize: "var(--text-base)", fontWeight: 600 }}>
-                  Stock Attention List
-                </h2>
-                <p style={{ margin: "2px 0 0", fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  Products currently low or out of stock across permitted warehouses
-                </p>
-              </div>
-              <Link to="/dashboard/inventory" className="sp-btn sp-btn-secondary">
-                Open Inventory
-              </Link>
-            </div>
+              {isLoading ? (
+                <>
+                  <div className="sp-chart">
+                    <Skeleton height="220px" width="100%" />
+                  </div>
+                  <div className="sp-chart">
+                    <Skeleton height="220px" width="100%" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <MovementTrendChart
+                    title="Stock Movements Over Time"
+                    subtitle={`Incoming vs. outgoing quantities (${dateFrom} to ${dateTo})`}
+                    data={stockMovements}
+                  />
+                  <HorizontalBarChart
+                    title="Warehouse On-Hand Stock"
+                    subtitle="Current physical stock distribution by location"
+                    items={warehouseBarItems}
+                    color="var(--color-primary)"
+                    emptyText="No warehouse stock balances recorded yet."
+                  />
+                </>
+              )}
+            </section>
 
-            {isLoading ? (
-              <div style={{ padding: "var(--space-4)", display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-                <Skeleton height="28px" width="100%" />
-                <Skeleton height="28px" width="100%" />
-                <Skeleton height="28px" width="100%" />
-              </div>
-            ) : lowStockProducts.length === 0 ? (
-              <div style={{ padding: "var(--space-5)", textAlign: "center", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-                No low-stock or out-of-stock alerts right now.
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table className="sp-table" style={{ width: "100%" }}>
-                  <thead>
-                    <tr>
-                      <th>SKU</th>
-                      <th>Product</th>
-                      <th>Warehouse</th>
-                      <th style={{ textAlign: "right" }}>On Hand</th>
-                      <th style={{ textAlign: "right" }}>Available</th>
-                      <th style={{ textAlign: "right" }}>Incoming</th>
-                      <th style={{ textAlign: "right" }}>Threshold</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lowStockProducts.map((item) => (
-                      <tr key={`${item.warehouse_id}-${item.product_id}`}>
-                        <td style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "var(--text-xs)" }}>
-                          {item.sku}
-                        </td>
-                        <td>{item.product_name}</td>
-                        <td>
-                          {item.warehouse_name}{" "}
-                          <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-xs)" }}>
-                            ({item.warehouse_code})
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                          {fmtQty(item.on_hand_qty)}
-                        </td>
-                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                          {fmtQty(item.available_qty)}
-                        </td>
-                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                          {fmtQty(item.incoming_qty)}
-                        </td>
-                        <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                          {fmtQty(item.low_stock_threshold)}
-                        </td>
-                        <td>
-                          <StatusBadge variant={item.stock_status === "OUT_OF_STOCK" ? "danger" : "warning"} dot>
-                            {item.stock_status === "OUT_OF_STOCK" ? "Out of Stock" : "Low Stock"}
-                          </StatusBadge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+            {/* Charts Row 2: Purchase & Sales Activity */}
+            <section
+              aria-label="Procurement and sales activity"
+              className="sp-charts"
+            >
+              {isLoading ? (
+                <>
+                  <div className="sp-chart">
+                    <Skeleton height="200px" width="100%" />
+                  </div>
+                  <div className="sp-chart">
+                    <Skeleton height="200px" width="100%" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ActivityBarChart
+                    title="Purchase Order Activity"
+                    subtitle={`Order count by period (${dateFrom} to ${dateTo})`}
+                    data={purchaseActivity}
+                    metric="order_count"
+                    metricLabel="Purchase orders"
+                    color="var(--color-primary)"
+                  />
+                  <ActivityBarChart
+                    title="Sales Order Activity"
+                    subtitle={`Order count by period (${dateFrom} to ${dateTo})`}
+                    data={salesActivity}
+                    metric="order_count"
+                    metricLabel="Sales orders"
+                    color="var(--color-primary)"
+                  />
+                </>
+              )}
+            </section>
 
-          <p style={{ margin: 0, fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+            {/* Top Products Row */}
+            <section
+              aria-label="Top products"
+              className="sp-charts"
+            >
+              {!isLoading && (
+                <>
+                  <HorizontalBarChart
+                    title="Top Purchased Products"
+                    subtitle={`Accepted received quantity (${dateFrom} to ${dateTo})`}
+                    items={topPurchasedItems}
+                    color="var(--color-primary)"
+                    emptyText="No accepted purchase receipts in this period."
+                  />
+                  <HorizontalBarChart
+                    title="Top Fulfilled Sales Products"
+                    subtitle={`Fulfilled quantity (${dateFrom} to ${dateTo})`}
+                    items={topSoldItems}
+                    color="var(--color-primary)"
+                    emptyText="No fulfilled sales orders in this period."
+                  />
+                </>
+              )}
+            </section>
+          </div>
+
+          <p className="sp-overview-note">
             Note: Monetary inventory valuation is intentionally omitted until perpetual product costing is enabled.
           </p>
         </>

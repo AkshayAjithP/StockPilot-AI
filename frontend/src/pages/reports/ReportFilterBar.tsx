@@ -133,271 +133,256 @@ export function ReportFilterBar({
   };
 
   return (
-    <div
-      style={{
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-lg)",
-        padding: "var(--space-4)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-3)",
-      }}
-    >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-          gap: "var(--space-3)",
-          alignItems: "end",
-        }}
-      >
-        {showDateRange && (
-          <>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-              Date Range
+    <div className="sp-card-surface sp-list-panel">
+      <div className="sp-toolbar sp-report-filters">
+        <div className="sp-toolbar-filters">
+          {showDateRange && (
+            <>
+              <label className="sp-field sp-report-field">
+                Date Range
+                <Select
+                  aria-label="Date range preset"
+                  value={filters.preset}
+                  onChange={(e) => handlePresetChange(e.target.value as ReportDatePreset)}
+                >
+                  <option value="current_month">Current Month</option>
+                  <option value="last_7_days">Last 7 Days</option>
+                  <option value="last_30_days">Last 30 Days</option>
+                  <option value="last_90_days">Last 90 Days</option>
+                  <option value="current_year">Current Year</option>
+                  <option value="custom">Custom Range</option>
+                </Select>
+              </label>
+              <label className="sp-field sp-report-field">
+                From Date
+                <Input
+                  type="date"
+                  aria-label="From date"
+                  value={filters.date_from}
+                  onChange={(e) => onChange({ preset: "custom", date_from: e.target.value })}
+                />
+              </label>
+              <label className="sp-field sp-report-field">
+                To Date
+                <Input
+                  type="date"
+                  aria-label="To date"
+                  value={filters.date_to}
+                  onChange={(e) => onChange({ preset: "custom", date_to: e.target.value })}
+                />
+              </label>
+            </>
+          )}
+
+          {isSuperAdmin && (
+            <label className="sp-field sp-report-field">
+              Company
               <Select
-                aria-label="Date range preset"
-                value={filters.preset}
-                onChange={(e) => handlePresetChange(e.target.value as ReportDatePreset)}
+                aria-label="Filter by company"
+                value={filters.company_id}
+                onChange={(e) =>
+                  onChange({
+                    company_id: e.target.value,
+                    warehouse_id: "",
+                    category_id: "",
+                    product_id: "",
+                    supplier_id: "",
+                    customer_id: "",
+                  })
+                }
               >
-                <option value="current_month">Current Month</option>
-                <option value="last_7_days">Last 7 Days</option>
-                <option value="last_30_days">Last 30 Days</option>
-                <option value="last_90_days">Last 90 Days</option>
-                <option value="current_year">Current Year</option>
-                <option value="custom">Custom Range</option>
+                <option value="">All Companies</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
               </Select>
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-              From Date
+          )}
+
+          <label className="sp-field sp-report-field">
+            Warehouse
+            <Select
+              aria-label="Filter by warehouse"
+              value={filters.warehouse_id}
+              onChange={(e) => onChange({ warehouse_id: e.target.value })}
+            >
+              <option value="">All Accessible Warehouses</option>
+              {warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+
+          {showCategory && (
+            <label className="sp-field sp-report-field">
+              Category
+              <Select
+                aria-label="Filter by category"
+                value={filters.category_id}
+                onChange={(e) => onChange({ category_id: e.target.value })}
+              >
+                <option value="">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showProduct && (
+            <label className="sp-field sp-report-field">
+              Product
+              <Select
+                aria-label="Filter by product"
+                value={filters.product_id}
+                onChange={(e) => onChange({ product_id: e.target.value })}
+              >
+                <option value="">All Products</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showSupplier && (
+            <label className="sp-field sp-report-field">
+              Supplier
+              <Select
+                aria-label="Filter by supplier"
+                value={filters.supplier_id}
+                onChange={(e) => onChange({ supplier_id: e.target.value })}
+              >
+                <option value="">All Suppliers</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showCustomer && (
+            <label className="sp-field sp-report-field">
+              Customer
+              <Select
+                aria-label="Filter by customer"
+                value={filters.customer_id}
+                onChange={(e) => onChange({ customer_id: e.target.value })}
+              >
+                <option value="">All Customers</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showMovementType && (
+            <label className="sp-field sp-report-field">
+              Movement Type
+              <Select
+                aria-label="Filter by movement type"
+                value={filters.movement_type}
+                onChange={(e) => onChange({ movement_type: e.target.value })}
+              >
+                {MOVEMENT_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showStockStatus && (
+            <label className="sp-field sp-report-field">
+              Stock Status
+              <Select
+                aria-label="Filter by stock status"
+                value={filters.stock_status}
+                onChange={(e) => onChange({ stock_status: e.target.value })}
+              >
+                {(
+                  stockStatusOptions || [
+                    { value: "", label: "All Statuses" },
+                    { value: "IN_STOCK", label: "In Stock" },
+                    { value: "LOW_STOCK", label: "Low Stock" },
+                    { value: "OUT_OF_STOCK", label: "Out of Stock" },
+                  ]
+                ).map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showOrderStatus && orderStatusOptions && (
+            <label className="sp-field sp-report-field">
+              Status
+              <Select
+                aria-label="Filter by status"
+                value={filters.order_status}
+                onChange={(e) => onChange({ order_status: e.target.value })}
+              >
+                {orderStatusOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+
+          {showGroupBy && (
+            <label className="sp-field sp-report-field">
+              Group By
+              <Select
+                aria-label="Group movements by"
+                value={filters.group_by}
+                onChange={(e) => onChange({ group_by: e.target.value as ReportFilterState["group_by"] })}
+              >
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="product">Product</option>
+                <option value="warehouse">Warehouse</option>
+              </Select>
+            </label>
+          )}
+
+          {showSearch && (
+            <label className="sp-field sp-report-field">
+              Search
               <Input
-                type="date"
-                aria-label="From date"
-                value={filters.date_from}
-                onChange={(e) => onChange({ preset: "custom", date_from: e.target.value })}
+                type="search"
+                aria-label="Search report"
+                placeholder={searchPlaceholder}
+                value={filters.search}
+                onChange={(e) => onChange({ search: e.target.value })}
               />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-              To Date
-              <Input
-                type="date"
-                aria-label="To date"
-                value={filters.date_to}
-                onChange={(e) => onChange({ preset: "custom", date_to: e.target.value })}
-              />
-            </label>
-          </>
-        )}
+          )}
 
-        {isSuperAdmin && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Company
-            <Select
-              aria-label="Filter by company"
-              value={filters.company_id}
-              onChange={(e) =>
-                onChange({
-                  company_id: e.target.value,
-                  warehouse_id: "",
-                  category_id: "",
-                  product_id: "",
-                  supplier_id: "",
-                  customer_id: "",
-                })
-              }
-            >
-              <option value="">All Companies</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-          Warehouse
-          <Select
-            aria-label="Filter by warehouse"
-            value={filters.warehouse_id}
-            onChange={(e) => onChange({ warehouse_id: e.target.value })}
-          >
-            <option value="">All Accessible Warehouses</option>
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-
-        {showCategory && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Category
-            <Select
-              aria-label="Filter by category"
-              value={filters.category_id}
-              onChange={(e) => onChange({ category_id: e.target.value })}
-            >
-              <option value="">All Categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showProduct && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Product
-            <Select
-              aria-label="Filter by product"
-              value={filters.product_id}
-              onChange={(e) => onChange({ product_id: e.target.value })}
-            >
-              <option value="">All Products</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showSupplier && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Supplier
-            <Select
-              aria-label="Filter by supplier"
-              value={filters.supplier_id}
-              onChange={(e) => onChange({ supplier_id: e.target.value })}
-            >
-              <option value="">All Suppliers</option>
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showCustomer && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Customer
-            <Select
-              aria-label="Filter by customer"
-              value={filters.customer_id}
-              onChange={(e) => onChange({ customer_id: e.target.value })}
-            >
-              <option value="">All Customers</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showMovementType && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Movement Type
-            <Select
-              aria-label="Filter by movement type"
-              value={filters.movement_type}
-              onChange={(e) => onChange({ movement_type: e.target.value })}
-            >
-              {MOVEMENT_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showStockStatus && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Stock Status
-            <Select
-              aria-label="Filter by stock status"
-              value={filters.stock_status}
-              onChange={(e) => onChange({ stock_status: e.target.value })}
-            >
-              {(
-                stockStatusOptions || [
-                  { value: "", label: "All Statuses" },
-                  { value: "IN_STOCK", label: "In Stock" },
-                  { value: "LOW_STOCK", label: "Low Stock" },
-                  { value: "OUT_OF_STOCK", label: "Out of Stock" },
-                ]
-              ).map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showOrderStatus && orderStatusOptions && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Status
-            <Select
-              aria-label="Filter by status"
-              value={filters.order_status}
-              onChange={(e) => onChange({ order_status: e.target.value })}
-            >
-              {orderStatusOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-
-        {showGroupBy && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Group By
-            <Select
-              aria-label="Group movements by"
-              value={filters.group_by}
-              onChange={(e) => onChange({ group_by: e.target.value as ReportFilterState["group_by"] })}
-            >
-              <option value="day">Day</option>
-              <option value="week">Week</option>
-              <option value="month">Month</option>
-              <option value="product">Product</option>
-              <option value="warehouse">Warehouse</option>
-            </Select>
-          </label>
-        )}
-
-        {showSearch && (
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--text-xs)", color: "var(--color-text-secondary)" }}>
-            Search
-            <Input
-              type="search"
-              aria-label="Search report"
-              placeholder={searchPlaceholder}
-              value={filters.search}
-              onChange={(e) => onChange({ search: e.target.value })}
-            />
-          </label>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <Button type="button" variant="secondary" onClick={onReset}>
-            <RotateCcw size={14} />
-            Reset Filters
-          </Button>
+          <div className="sp-report-reset">
+            <Button type="button" variant="secondary" onClick={onReset}>
+              <RotateCcw size={14} />
+              Reset Filters
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -45,6 +45,14 @@ export {
   type StatusBadgeProps,
 } from "./LayoutPrimitives";
 export {
+  FulfilmentMeter,
+  ProgressSegments,
+  StockLevelBar,
+  type FulfilmentMeterProps,
+  type ProgressSegmentsProps,
+  type StockLevelBarProps,
+} from "./Meters";
+export {
   ConfirmDialog,
   Dialog,
   DropdownMenu,
@@ -61,3 +69,4 @@ export { Spinner } from "./Spinner";
 export { StatCard, type StatCardProps } from "./StatCard";
 export { Tabs, type TabItem, type TabsProps } from "./Tabs";
 export { UnitSelector } from "./UnitSelector";
+export { ActionText, AmountsText, DateTimeText, EmailText, TextWithCodes } from "./TextBreaks";

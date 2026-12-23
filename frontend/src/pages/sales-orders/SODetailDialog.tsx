@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { approveSalesOrder, cancelSalesOrder, submitSalesOrder } from "../../api/salesOrders";
 import type { SalesOrderDetail } from "../../types/salesOrders";
-import { Alert, Button, ConfirmDialog, Dialog, FormField, StatusBadge, Textarea } from "../../components/ui";
+import { Alert, Button, ConfirmDialog, Dialog, FormField, FulfilmentMeter, ProgressSegments, StatusBadge, Textarea } from "../../components/ui";
 import { formatQty, generateIdempotencyKey } from "../../utils/inventoryFormat";
 import { formatMoney } from "../../utils/poFormat";
 import { SO_STATUS_META } from "../../utils/soFormat";
@@ -85,142 +85,173 @@ export function SODetailDialog({
         description={`${so.customer.name} (${so.customer.code}) → ${so.warehouse.name} (${so.warehouse.code})`}
         size="xl"
       >
-        <div className="sp-inventory-stack">
-          {error && <Alert variant="danger">{error}</Alert>}
-
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "var(--space-2)" }}>
-            <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
-              <StatusBadge variant={meta.variant} dot>{meta.label}</StatusBadge>
-              <span className="sp-muted">Order Date: {so.order_date}</span>
-              {so.requested_delivery_date && <span className="sp-muted">· Req. Delivery: {so.requested_delivery_date}</span>}
-              {so.customer_reference && <span className="sp-muted">· Ref: {so.customer_reference}</span>}
+        <div className="sp-doc">
+          <div className="sp-doc-header">
+            {error && <Alert variant="danger">{error}</Alert>}
+            <div className="sp-doc-bar">
+              <div className="sp-doc-facts">
+                <StatusBadge variant={meta.variant} dot>{meta.label}</StatusBadge>
+                <span>Order Date: {so.order_date}</span>
+                {so.requested_delivery_date && <span>· Req. Delivery: {so.requested_delivery_date}</span>}
+                {so.customer_reference && <span>· Ref: {so.customer_reference}</span>}
+              </div>
+              <div className="sp-doc-buttons">
+                {canEditThis && (
+                  <Button variant="secondary" onClick={() => onEditDraft(so)}>
+                    <Edit3 size={14} /> Edit Draft
+                  </Button>
+                )}
+                {canSubmit && (
+                  <Button onClick={() => setShowSubmit(true)} isLoading={isBusy}>
+                    <Send size={14} /> Submit
+                  </Button>
+                )}
+                {canApprove && (
+                  <Button onClick={() => { setError(null); setShowApprove(true); }} isLoading={isBusy}>
+                    <CheckCircle2 size={14} /> Approve & Reserve
+                  </Button>
+                )}
+                {canIssue && (
+                  <Button onClick={() => onGoodsIssue(so)}>
+                    <PackageMinus size={14} /> Goods Issue
+                  </Button>
+                )}
+                {canCancel && (
+                  <div className="sp-doc-cancel">
+                    <Button variant="danger" onClick={() => setShowCancel(true)} disabled={isBusy}>
+                      <XCircle size={14} /> Cancel SO
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-              {canEditThis && (
-                <Button variant="secondary" size="sm" onClick={() => onEditDraft(so)}>
-                  <Edit3 size={14} /> Edit Draft
-                </Button>
-              )}
-              {canSubmit && (
-                <Button size="sm" onClick={() => setShowSubmit(true)} isLoading={isBusy}>
-                  <Send size={14} /> Submit
-                </Button>
-              )}
-              {canApprove && (
-                <Button size="sm" onClick={() => { setError(null); setShowApprove(true); }} isLoading={isBusy}>
-                  <CheckCircle2 size={14} /> Approve & Reserve
-                </Button>
-              )}
-              {canIssue && (
-                <Button size="sm" onClick={() => onGoodsIssue(so)}>
-                  <PackageMinus size={14} /> Goods Issue
-                </Button>
-              )}
-              {canCancel && (
-                <Button variant="danger" size="sm" onClick={() => setShowCancel(true)} disabled={isBusy}>
-                  <XCircle size={14} /> Cancel SO
-                </Button>
-              )}
-            </div>
+            <ProgressSegments status={so.status} />
           </div>
 
-          {so.cancel_reason && <Alert variant="danger"><strong>Cancelled:</strong> {so.cancel_reason}</Alert>}
+          {so.cancel_reason && (
+            <div className="sp-doc-alert">
+              <Alert variant="danger"><strong>Cancelled:</strong> {so.cancel_reason}</Alert>
+            </div>
+          )}
           {so.insufficient_stock_override && (
-            <Alert variant="warning"><strong>Insufficient stock override:</strong> {so.override_reason}</Alert>
+            <div className="sp-doc-alert">
+              <Alert variant="warning"><strong>Insufficient stock override:</strong> {so.override_reason}</Alert>
+            </div>
           )}
 
-          <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-            <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>Order Lines</strong>
-            <div className="sp-po-lines-scroll">
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Product</th>
-                    <th className="sp-num-cell">Ordered</th>
-                    <th className="sp-num-cell">Reserved</th>
-                    <th className="sp-num-cell">Fulfilled</th>
-                    <th className="sp-num-cell">Remaining</th>
-                    <th className="sp-num-cell">Unit Price</th>
-                    <th className="sp-num-cell">Tax</th>
-                    <th className="sp-num-cell">Line Total</th>
+          <section>
+            <h4 className="sp-doc-heading">Order Lines</h4>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-lines" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">#</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Ordered</th>
+                    <th role="columnheader" className="sp-num-cell">Reserved</th>
+                    <th role="columnheader" className="sp-num-cell">Fulfilled</th>
+                    <th role="columnheader" className="sp-num-cell">Remaining</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Unit Price</th>
+                    <th role="columnheader" className="sp-num-cell">Tax</th>
+                    <th role="columnheader" className="sp-num-cell">Line Total</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {so.lines.map((ln) => (
-                    <tr key={ln.id}>
-                      <td>{ln.line_number}</td>
-                      <td>
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-no">{ln.line_number}</td>
+                      <td role="cell" className="sp-line-product">
                         <strong>{ln.product.name}</strong>
-                        <div className="sp-muted sp-mono-code">{ln.product.sku} · {ln.uom}</div>
+                        <div><span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}</div>
                       </td>
-                      <td className="sp-num-cell">{formatQty(ln.ordered_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.reserved_qty)}</td>
-                      <td className="sp-num-cell sp-qty-pos">{formatQty(ln.fulfilled_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.remaining_qty)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.unit_price, so.currency_code)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.tax_amount, so.currency_code)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.line_total, so.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-ordered sp-rule-left" data-label="Ordered">{formatQty(ln.ordered_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Reserved">{formatQty(ln.reserved_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Fulfilled">
+                        {formatQty(ln.fulfilled_qty)}
+                        <FulfilmentMeter value={ln.fulfilled_qty} total={ln.ordered_qty} />
+                      </td>
+                      <td
+                        className={`sp-num-cell sp-line-remaining ${Number(ln.remaining_qty) > 0 ? "" : "is-zero"}`.trim()}
+                        data-label="Remaining"
+                      >
+                        {formatQty(ln.remaining_qty)}
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-line-price sp-rule-left" data-label="Unit Price">{formatMoney(ln.unit_price, so.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-tax" data-label="Tax">{formatMoney(ln.tax_amount, so.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-total" data-label="Line Total">{formatMoney(ln.line_total, so.currency_code)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "var(--space-3)" }}>
-              <div className="sp-po-summary-box" style={{ minWidth: 260 }}>
-                <div className="sp-po-summary-row"><span>Discount</span><span className="sp-po-summary-value">{formatMoney(so.discount_amount, so.currency_code)}</span></div>
-                <div className="sp-po-summary-row"><span>Subtotal</span><span className="sp-po-summary-value">{formatMoney(so.subtotal_amount, so.currency_code)}</span></div>
-                <div className="sp-po-summary-row"><span>Tax</span><span className="sp-po-summary-value">{formatMoney(so.tax_amount, so.currency_code)}</span></div>
-                <div className="sp-po-summary-row sp-po-summary-total"><span>Grand Total</span><span className="sp-po-summary-value">{formatMoney(so.grand_total, so.currency_code)}</span></div>
+          </section>
+
+          <div className="sp-doc-under">
+            <dl className="sp-doc-totals">
+              <div>
+                <dt>Discount</dt>
+                <dd>{formatMoney(so.discount_amount, so.currency_code)}</dd>
               </div>
-            </div>
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{formatMoney(so.subtotal_amount, so.currency_code)}</dd>
+              </div>
+              <div>
+                <dt>Tax</dt>
+                <dd>{formatMoney(so.tax_amount, so.currency_code)}</dd>
+              </div>
+              <div className="is-grand">
+                <dt>Grand Total</dt>
+                <dd>{formatMoney(so.grand_total, so.currency_code)}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "var(--space-3)" }}>
-            <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-              <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>Goods Issues ({so.goods_issues.length})</strong>
+          <div className="sp-doc-split">
+            <section>
+              <h4 className="sp-doc-heading">Goods Issues ({so.goods_issues.length})</h4>
               {so.goods_issues.length === 0 ? (
                 <p className="sp-muted">No Goods Issues posted yet.</p>
               ) : (
-                <div className="sp-inventory-stack">
+                <ul className="sp-doc-records">
                   {so.goods_issues.map((gi) => (
-                    <div key={gi.id} className="sp-preview-box">
-                      <div className="sp-preview-row">
+                    <li key={gi.id}>
+                      <div className="sp-doc-row">
                         <strong className="sp-mono-code">{gi.issue_number}</strong>
                         <StatusBadge variant="success">{gi.status}</StatusBadge>
                       </div>
-                      <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+                      <div className="sp-doc-meta">
                         {new Date(gi.issue_date).toLocaleString()} · by {gi.issued_by.full_name}
                       </div>
                       {gi.lines.map((gl) => (
-                        <div key={gl.id} className="sp-preview-row" style={{ fontSize: "var(--text-xs)" }}>
-                          <span>{gl.product.sku}</span>
-                          <span className="sp-qty-neg">−{formatQty(gl.issued_qty)}</span>
+                        <div key={gl.id} className="sp-doc-row">
+                          <span className="sp-mono-code">{gl.product.sku}</span>
+                          <span>−{formatQty(gl.issued_qty)}</span>
                         </div>
                       ))}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
+            </section>
 
-            <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-              <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>Audit & Approval History</strong>
-              <div className="sp-inventory-stack">
+            <section>
+              <h4 className="sp-doc-heading">Audit & Approval History</h4>
+              <ol className="sp-doc-timeline">
                 {so.history.map((h) => (
-                  <div key={h.id} className="sp-preview-box">
-                    <div className="sp-preview-row">
+                  <li key={h.id}>
+                    <div className="sp-doc-row">
                       <strong>{h.action.replace(/_/g, " ")}</strong>
-                      <span className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>{new Date(h.created_at).toLocaleString()}</span>
+                      <span className="sp-doc-meta">{new Date(h.created_at).toLocaleString()}</span>
                     </div>
-                    <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+                    <div className="sp-doc-meta">
                       {h.actor.full_name} · {h.from_status ? `${h.from_status} → ` : ""}{h.to_status}
                     </div>
-                    {h.remarks && <div style={{ fontSize: "var(--text-xs)" }}>{h.remarks}</div>}
-                  </div>
+                    {h.remarks && <div className="sp-doc-remark">{h.remarks}</div>}
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ol>
+            </section>
           </div>
         </div>
       </Dialog>
@@ -266,7 +297,7 @@ export function SODetailDialog({
       >
         <div className="sp-inventory-stack">
           {error && <Alert variant="danger">{error}</Alert>}
-          <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", cursor: "pointer" }}>
+          <label className="sp-receipt-override">
             <input type="checkbox" checked={overrideChecked} onChange={(e) => setOverrideChecked(e.target.checked)} />
             <span>Authorize insufficient-stock override (caps reservation at available stock)</span>
           </label>

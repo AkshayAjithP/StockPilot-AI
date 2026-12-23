@@ -321,8 +321,7 @@ export function UnitSelector({
           value={customValue}
           onChange={(e) => onCustomChange(e.target.value)}
           placeholder="Enter custom unit (e.g. Crate, Drum)"
-          className={`sp-input ${hasError ? "sp-input-error" : ""}`}
-          style={{ marginTop: 6 }}
+          className={`sp-input sp-unit-custom ${hasError ? "sp-input-error" : ""}`}
           disabled={disabled}
         />
       )}

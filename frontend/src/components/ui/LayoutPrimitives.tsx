@@ -11,7 +11,7 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <div className="sp-page-header-bar">
       <div>
-        <h2 className="sp-page-title">{title}</h2>
+        <h1 className="sp-page-title">{title}</h1>
         {subtitle && <p className="sp-page-subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="sp-page-header-actions">{actions}</div>}
@@ -86,8 +86,8 @@ export function Alert({
       className={`sp-alert sp-alert-${variant}`}
       role={role ?? (variant === "danger" || variant === "warning" ? "alert" : "status")}
     >
-      <Icon size={16} style={{ flexShrink: 0, marginTop: "2px" }} aria-hidden="true" />
-      <div style={{ flex: 1 }}>{children}</div>
+      <Icon size={16} className="sp-alert-icon" aria-hidden="true" />
+      <div className="sp-alert-body">{children}</div>
       {onDismiss && (
         <button
           type="button"
@@ -103,7 +103,7 @@ export function Alert({
 }
 
 export interface StatusBadgeProps {
-  variant?: "primary" | "neutral" | "success" | "danger" | "warning";
+  variant?: "primary" | "neutral" | "success" | "danger" | "warning" | "info";
   dot?: boolean;
   children: ReactNode;
 }

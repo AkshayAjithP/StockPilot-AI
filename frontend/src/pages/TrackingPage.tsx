@@ -5,10 +5,10 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   EmptyState,
   PageHeader,
   StatusBadge,
+  TableSkeleton,
   Tabs,
 } from "../components/ui";
 import { useWarehouseContext } from "../context/WarehouseContext";
@@ -76,12 +76,12 @@ export function TrackingPage() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Batch, Serial & Expiry"
         subtitle="Lot traceability, unique serial tracking, FEFO visibility, and expired / near-expiry alerts."
         actions={
-          <Button variant="secondary" size="sm" onClick={loadAll} disabled={loading}>
+          <Button variant="secondary" onClick={loadAll} disabled={loading}>
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </Button>
         }
@@ -90,6 +90,7 @@ export function TrackingPage() {
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
       <Tabs
+        className="sp-tabs-joined"
         activeId={tab}
         onChange={(id) => setTab(id as "batches" | "serials" | "expiry")}
         items={[
@@ -103,87 +104,97 @@ export function TrackingPage() {
       />
 
       {tab === "batches" ? (
-        <Card>
-          {batches.length === 0 ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && batches.length === 0 ? (
+            <TableSkeleton />
+          ) : batches.length === 0 ? (
             <EmptyState
               icon={<Boxes size={22} />}
               title="No batches tracked"
               description="Optional batch/lot tracking records will appear here once created or received."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Batch #</th>
-                  <th>Mfg Date</th>
-                  <th>Expiry Date</th>
-                  <th>Qty On Hand</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.map((b) => (
-                  <tr key={b.id}>
-                    <td className="font-mono text-xs font-medium">{b.batch_number}</td>
-                    <td className="text-xs">{b.manufacturing_date ?? "—"}</td>
-                    <td className="text-xs">{b.expiry_date ?? "—"}</td>
-                    <td className="font-mono text-xs">{b.quantity_on_hand}</td>
-                    <td>
-                      <StatusBadge variant={b.status === "ACTIVE" ? "success" : b.status === "EXPIRED" ? "danger" : "warning"}>
-                        {b.status}
-                      </StatusBadge>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-fact-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Batch #</th>
+                    <th role="columnheader">Mfg Date</th>
+                    <th role="columnheader">Expiry Date</th>
+                    <th role="columnheader" className="sp-num-cell">Qty On Hand</th>
+                    <th role="columnheader">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {batches.map((b) => (
+                    <tr role="row" key={b.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{b.batch_number}</strong></td>
+                      <td role="cell" className="sp-doc-date" data-label="Mfg Date">{b.manufacturing_date ?? "—"}</td>
+                      <td role="cell" className="sp-doc-date" data-label="Expiry Date">{b.expiry_date ?? "—"}</td>
+                      <td role="cell" className="sp-num-cell sp-doc-qty" data-label="Qty On Hand">{b.quantity_on_hand}</td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={b.status === "ACTIVE" ? "success" : b.status === "EXPIRED" ? "danger" : "warning"}>
+                          {b.status}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       ) : null}
 
       {tab === "serials" ? (
-        <Card>
-          {serials.length === 0 ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && serials.length === 0 ? (
+            <TableSkeleton />
+          ) : serials.length === 0 ? (
             <EmptyState
               icon={<Barcode size={22} />}
               title="No serial numbers registered"
               description="Unique serialized units will appear here."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Serial #</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {serials.map((s) => (
-                  <tr key={s.id}>
-                    <td className="font-mono text-xs font-medium">{s.serial_number}</td>
-                    <td>
-                      <StatusBadge variant={s.status === "AVAILABLE" ? "success" : "neutral"}>
-                        {s.status}
-                      </StatusBadge>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-fact-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Serial #</th>
+                    <th role="columnheader">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {serials.map((s) => (
+                    <tr role="row" key={s.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{s.serial_number}</strong></td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={s.status === "AVAILABLE" ? "success" : "neutral"}>
+                          {s.status}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       ) : null}
 
       {tab === "expiry" ? (
-        <Card className="space-y-4">
-          {!alerts || (alerts.expired.length === 0 && alerts.expiring_soon.length === 0) ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && !alerts ? (
+            <TableSkeleton />
+          ) : !alerts || (alerts.expired.length === 0 && alerts.expiring_soon.length === 0) ? (
             <EmptyState
               icon={<AlertTriangle size={22} />}
               title="No expiry alerts"
               description="No batches are expired or expiring within the next 30 days."
             />
           ) : (
-            <>
+            <div className="sp-list-note sp-inventory-stack">
               {alerts.expired.length > 0 ? (
                 <Alert variant="danger">
                   <strong>{alerts.expired.length}</strong> batch(es) have already expired and are excluded from FEFO allocation.
@@ -194,7 +205,7 @@ export function TrackingPage() {
                   <strong>{alerts.expiring_soon.length}</strong> batch(es) expire within {alerts.days} days.
                 </Alert>
               ) : null}
-            </>
+            </div>
           )}
         </Card>
       ) : null}

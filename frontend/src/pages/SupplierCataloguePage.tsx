@@ -16,7 +16,7 @@ export function SupplierCataloguePage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Supplier Catalogue"
         subtitle="Manage supplier-specific product codes, current purchase prices, MOQ, lead times, and preferred suppliers."

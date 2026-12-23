@@ -13,6 +13,8 @@ import {
   ConfirmDialog,
   Dialog,
   FormField,
+  FulfilmentMeter,
+  ProgressSegments,
   StatusBadge,
   Textarea,
 } from "../../components/ui";
@@ -91,208 +93,220 @@ export function PODetailDialog({
         onClose={onClose}
         title={`Purchase Order ${po.po_number}`}
         description={`${po.supplier.name} (${po.supplier.code}) → ${po.warehouse.name} (${po.warehouse.code})`}
-        size="lg"
+        size="xl"
       >
-        <div className="sp-inventory-stack">
-          {error && <Alert variant="danger">{error}</Alert>}
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "var(--space-2)",
-            }}
-          >
-            <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
-              <StatusBadge variant={statusMeta.variant} dot>
-                {statusMeta.label}
-              </StatusBadge>
-              <span className="sp-muted">PO Date: {po.po_date}</span>
-              {po.expected_delivery_date && (
-                <span className="sp-muted">· ETA: {po.expected_delivery_date}</span>
-              )}
+        <div className="sp-doc">
+          <div className="sp-doc-header">
+            {error && <Alert variant="danger">{error}</Alert>}
+            <div className="sp-doc-bar">
+              <div className="sp-doc-facts">
+                <StatusBadge variant={statusMeta.variant} dot>
+                  {statusMeta.label}
+                </StatusBadge>
+                <span>PO Date: {po.po_date}</span>
+                {po.expected_delivery_date && (
+                  <span>· ETA: {po.expected_delivery_date}</span>
+                )}
+              </div>
+              <div className="sp-doc-buttons">
+                {canEditThisDraft && (
+                  <Button variant="secondary" onClick={() => onEditDraft(po)}>
+                    <Edit3 size={14} /> Edit Draft
+                  </Button>
+                )}
+                {canSubmit && (
+                  <Button onClick={() => setConfirmAction("submit")} isLoading={isBusy}>
+                    <Send size={14} /> Submit
+                  </Button>
+                )}
+                {canApprove && (
+                  <Button onClick={() => setConfirmAction("approve")} isLoading={isBusy}>
+                    <CheckCircle2 size={14} /> Approve
+                  </Button>
+                )}
+                {canReceiveThis && (
+                  <Button onClick={() => onReceiveGoods(po)}>
+                    <PackageCheck size={14} /> Receive Goods
+                  </Button>
+                )}
+                {canCancel && (
+                  <div className="sp-doc-cancel">
+                    <Button
+                      variant="danger"
+                      onClick={() => setShowCancelModal(true)}
+                      disabled={isBusy}
+                    >
+                      <XCircle size={14} /> Cancel PO
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-              {canEditThisDraft && (
-                <Button variant="secondary" size="sm" onClick={() => onEditDraft(po)}>
-                  <Edit3 size={14} /> Edit Draft
-                </Button>
-              )}
-              {canSubmit && (
-                <Button size="sm" onClick={() => setConfirmAction("submit")} isLoading={isBusy}>
-                  <Send size={14} /> Submit
-                </Button>
-              )}
-              {canApprove && (
-                <Button size="sm" onClick={() => setConfirmAction("approve")} isLoading={isBusy}>
-                  <CheckCircle2 size={14} /> Approve
-                </Button>
-              )}
-              {canReceiveThis && (
-                <Button size="sm" onClick={() => onReceiveGoods(po)}>
-                  <PackageCheck size={14} /> Receive Goods
-                </Button>
-              )}
-              {canCancel && (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => setShowCancelModal(true)}
-                  disabled={isBusy}
-                >
-                  <XCircle size={14} /> Cancel PO
-                </Button>
-              )}
-            </div>
+            <ProgressSegments status={po.status} />
           </div>
 
           {po.cancel_reason && (
-            <Alert variant="danger">
-              <strong>Cancellation reason:</strong> {po.cancel_reason}
-            </Alert>
+            <div className="sp-doc-alert">
+              <Alert variant="danger">
+                <strong>Cancellation reason:</strong> {po.cancel_reason}
+              </Alert>
+            </div>
           )}
 
-          <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-            <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>Order Lines</strong>
-            <div style={{ overflowX: "auto" }}>
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Product</th>
-                    <th className="sp-num-cell">Ordered</th>
-                    <th className="sp-num-cell">Accepted</th>
-                    <th className="sp-num-cell">Rejected</th>
-                    <th className="sp-num-cell">Remaining</th>
-                    <th className="sp-num-cell">Unit Price</th>
-                    <th className="sp-num-cell">Tax</th>
-                    <th className="sp-num-cell">Line Total</th>
+          <section>
+            <h4 className="sp-doc-heading">Order Lines</h4>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-lines" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">#</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Ordered</th>
+                    <th role="columnheader" className="sp-num-cell">Accepted</th>
+                    <th role="columnheader" className="sp-num-cell">Rejected</th>
+                    <th role="columnheader" className="sp-num-cell">Remaining</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Unit Price</th>
+                    <th role="columnheader" className="sp-num-cell">Tax</th>
+                    <th role="columnheader" className="sp-num-cell">Line Total</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {po.lines.map((ln) => (
-                    <tr key={ln.id}>
-                      <td>{ln.line_number}</td>
-                      <td>
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-no">{ln.line_number}</td>
+                      <td role="cell" className="sp-line-product">
                         <strong>{ln.product.name}</strong>
-                        <div className="sp-muted sp-mono-code">
-                          {ln.product.sku} · {ln.uom}
+                        <div>
+                          <span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}
                         </div>
                       </td>
-                      <td className="sp-num-cell">{formatQty(ln.ordered_qty)}</td>
-                      <td className="sp-num-cell sp-qty-pos">{formatQty(ln.received_accepted_qty)}</td>
-                      <td className="sp-num-cell sp-qty-neg">{formatQty(ln.received_rejected_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.remaining_qty)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.unit_price, po.currency_code)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.tax_amount, po.currency_code)}</td>
-                      <td className="sp-num-cell">{formatMoney(ln.line_total, po.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-ordered sp-rule-left" data-label="Ordered">{formatQty(ln.ordered_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Accepted">
+                        {formatQty(ln.received_accepted_qty)}
+                        <FulfilmentMeter value={ln.received_accepted_qty} total={ln.ordered_qty} />
+                      </td>
+                      <td
+                        role="cell"
+                        className={`sp-num-cell sp-line-rejected ${Number(ln.received_rejected_qty) > 0 ? "sp-qty-neg" : "is-zero"}`}
+                        data-label="Rejected"
+                      >
+                        {formatQty(ln.received_rejected_qty)}
+                      </td>
+                      <td
+                        role="cell"
+                        className={`sp-num-cell sp-line-remaining ${Number(ln.remaining_qty) > 0 ? "" : "is-zero"}`.trim()}
+                        data-label="Remaining"
+                      >
+                        {formatQty(ln.remaining_qty)}
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-line-price sp-rule-left" data-label="Unit Price">{formatMoney(ln.unit_price, po.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-tax" data-label="Tax">{formatMoney(ln.tax_amount, po.currency_code)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-total" data-label="Line Total">{formatMoney(ln.line_total, po.currency_code)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "var(--space-3)" }}>
-              <div className="sp-preview-box" style={{ minWidth: 260 }}>
-                <div className="sp-preview-row">
-                  <span>Discount</span>
-                  <span className="sp-mono-code">{formatMoney(po.discount_amount, po.currency_code)}</span>
-                </div>
-                <div className="sp-preview-row">
-                  <span>Subtotal</span>
-                  <span className="sp-mono-code">{formatMoney(po.subtotal_amount, po.currency_code)}</span>
-                </div>
-                <div className="sp-preview-row">
-                  <span>Tax</span>
-                  <span className="sp-mono-code">{formatMoney(po.tax_amount, po.currency_code)}</span>
-                </div>
-                <div className="sp-preview-row" style={{ fontWeight: 600 }}>
-                  <span>Grand Total</span>
-                  <span className="sp-mono-code">{formatMoney(po.grand_total, po.currency_code)}</span>
-                </div>
+          </section>
+
+          <div className="sp-doc-under">
+            {(po.notes || po.terms) && (
+              <div className="sp-doc-words">
+                {po.notes && (
+                  <div>
+                    <h4 className="sp-doc-heading">Notes</h4>
+                    <p>{po.notes}</p>
+                  </div>
+                )}
+                {po.terms && (
+                  <div>
+                    <h4 className="sp-doc-heading">Terms & Conditions</h4>
+                    <p>{po.terms}</p>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
+            <dl className="sp-doc-totals">
+              <div>
+                <dt>Discount</dt>
+                <dd>{formatMoney(po.discount_amount, po.currency_code)}</dd>
+              </div>
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{formatMoney(po.subtotal_amount, po.currency_code)}</dd>
+              </div>
+              <div>
+                <dt>Tax</dt>
+                <dd>{formatMoney(po.tax_amount, po.currency_code)}</dd>
+              </div>
+              <div className="is-grand">
+                <dt>Grand Total</dt>
+                <dd>{formatMoney(po.grand_total, po.currency_code)}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "var(--space-3)" }}>
-            <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-              <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>
+          <div className="sp-doc-split">
+            <section>
+              <h4 className="sp-doc-heading">
                 Goods Receipts ({po.goods_receipts.length})
-              </strong>
+              </h4>
               {po.goods_receipts.length === 0 ? (
                 <p className="sp-muted">No receipts posted yet.</p>
               ) : (
-                <div className="sp-inventory-stack">
+                <ul className="sp-doc-records">
                   {po.goods_receipts.map((gr) => (
-                    <div key={gr.id} className="sp-preview-box">
-                      <div className="sp-preview-row">
+                    <li key={gr.id}>
+                      <div className="sp-doc-row">
                         <strong className="sp-mono-code">{gr.receipt_number}</strong>
                         <StatusBadge variant="success">{gr.status}</StatusBadge>
                       </div>
-                      <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+                      <div className="sp-doc-meta">
                         {new Date(gr.receipt_date).toLocaleString()} · by {gr.received_by.full_name}
                       </div>
                       {gr.over_receive_override && (
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--color-warning)" }}>
+                        <div className="sp-doc-override">
                           Over-receive override: {gr.over_receive_reason}
                         </div>
                       )}
                       {gr.lines.map((gl) => (
-                        <div key={gl.id} className="sp-preview-row" style={{ fontSize: "var(--text-xs)" }}>
-                          <span>{gl.product.sku}</span>
+                        <div key={gl.id} className="sp-doc-row">
+                          <span className="sp-mono-code">{gl.product.sku}</span>
                           <span>
                             +{formatQty(gl.accepted_qty)} acc
                             {Number(gl.rejected_qty) > 0 ? ` / ${formatQty(gl.rejected_qty)} rej` : ""}
                           </span>
                         </div>
                       ))}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
+            </section>
 
-            <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-              <strong style={{ display: "block", marginBottom: "var(--space-2)" }}>
+            <section>
+              <h4 className="sp-doc-heading">
                 Audit & Approval History
-              </strong>
-              <div className="sp-inventory-stack">
+              </h4>
+              <ol className="sp-doc-timeline">
                 {po.history.map((h) => (
-                  <div key={h.id} className="sp-preview-box">
-                    <div className="sp-preview-row">
+                  <li key={h.id}>
+                    <div className="sp-doc-row">
                       <strong>{h.action.replace(/_/g, " ")}</strong>
-                      <span className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+                      <span className="sp-doc-meta">
                         {new Date(h.created_at).toLocaleString()}
                       </span>
                     </div>
-                    <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+                    <div className="sp-doc-meta">
                       {h.actor.full_name} · {h.from_status ? `${h.from_status} → ` : ""}
                       {h.to_status}
                     </div>
-                    {h.remarks && <div style={{ fontSize: "var(--text-xs)" }}>{h.remarks}</div>}
-                  </div>
+                    {h.remarks && <div className="sp-doc-remark">{h.remarks}</div>}
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ol>
+            </section>
           </div>
-
-          {(po.notes || po.terms) && (
-            <div className="sp-form-grid">
-              {po.notes && (
-                <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-                  <strong>Notes</strong>
-                  <p className="sp-muted" style={{ marginTop: "var(--space-1)" }}>{po.notes}</p>
-                </div>
-              )}
-              {po.terms && (
-                <div className="sp-card" style={{ padding: "var(--space-3)" }}>
-                  <strong>Terms & Conditions</strong>
-                  <p className="sp-muted" style={{ marginTop: "var(--space-1)" }}>{po.terms}</p>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </Dialog>
 
@@ -321,17 +335,8 @@ export function PODetailDialog({
         onClose={() => setShowCancelModal(false)}
         title={`Cancel ${po.po_number}`}
         description="Provide a mandatory reason. Any remaining unreceived incoming stock will be released."
-      >
-        <div className="sp-inventory-stack">
-          <FormField label="Cancellation Reason" required>
-            <Textarea
-              rows={3}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Explain why this PO is being cancelled..."
-            />
-          </FormField>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+        footer={
+          <>
             <Button variant="secondary" onClick={() => setShowCancelModal(false)} disabled={isBusy}>
               Keep PO
             </Button>
@@ -343,8 +348,17 @@ export function PODetailDialog({
             >
               Confirm Cancellation
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <FormField label="Cancellation Reason" required>
+          <Textarea
+            rows={3}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Explain why this PO is being cancelled..."
+          />
+        </FormField>
       </Dialog>
     </>
   );

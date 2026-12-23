@@ -5,12 +5,12 @@ import { getInventoryDetail, updateLowStockThreshold } from "../../api/inventory
 import {
   Alert,
   Button,
-  DataTable,
   Dialog,
   EmptyState,
   FormField,
   Input,
   StatusBadge,
+  StockLevelBar,
   TableSkeleton,
 } from "../../components/ui";
 import type { InventoryBalanceItem, InventoryDetail } from "../../types/inventory";
@@ -184,114 +184,121 @@ export function InventoryDetailDialog({
       }
     >
       {current && (
-        <div className="sp-inventory-stack">
-          {loadError && <Alert variant="danger">{loadError}</Alert>}
+        <div className="sp-doc">
+          {loadError && (
+            <div className="sp-doc-alert">
+              <Alert variant="danger">{loadError}</Alert>
+            </div>
+          )}
 
-          <div className="sp-detail-grid">
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">On-Hand Qty</div>
-              <div className="sp-detail-value sp-num-cell" style={{ textAlign: "left" }}>
+          <dl className="sp-stock-figures">
+            <div>
+              <dt>On-Hand Qty</dt>
+              <dd>
                 {formatQty(current.on_hand_qty)} {unit}
-              </div>
+                <StockLevelBar onHand={current.on_hand_qty} threshold={current.low_stock_threshold} />
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Reserved Qty</div>
-              <div className="sp-detail-value sp-num-cell" style={{ textAlign: "left" }}>
+            <div>
+              <dt>Reserved Qty</dt>
+              <dd>
                 {formatQty(current.reserved_qty)} {unit}
-              </div>
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Available Qty</div>
-              <div className="sp-detail-value sp-num-cell" style={{ textAlign: "left" }}>
-                <strong>
-                  {formatQty(current.available_qty)} {unit}
-                </strong>
-              </div>
+            <div className="is-lead">
+              <dt>Available Qty</dt>
+              <dd>
+                {formatQty(current.available_qty)} {unit}
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Incoming Qty</div>
-              <div className="sp-detail-value sp-num-cell" style={{ textAlign: "left" }}>
+            <div>
+              <dt>Incoming Qty</dt>
+              <dd>
                 {formatQty(current.incoming_qty)} {unit}
-              </div>
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Stock Status</div>
-              <div className="sp-detail-value">
+          </dl>
+          <dl className="sp-doc-details">
+            <div>
+              <dt>Stock Status</dt>
+              <dd>
                 {statusMeta && (
                   <StatusBadge variant={statusMeta.variant} dot>
                     {statusMeta.label}
                   </StatusBadge>
                 )}
-              </div>
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Unit of Measure</div>
-              <div className="sp-detail-value">{current.product.unit_of_measure}</div>
+            <div>
+              <dt>Unit of Measure</dt>
+              <dd>{current.product.unit_of_measure}</dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Opening Stock</div>
-              <div className="sp-detail-value">
+            <div>
+              <dt>Opening Stock</dt>
+              <dd>
                 {current.opening_stock_recorded ? "Recorded" : "Not yet recorded"}
-              </div>
+              </dd>
             </div>
-            <div className="sp-detail-item">
-              <div className="sp-detail-label">Last Updated</div>
-              <div className="sp-detail-value">{formatDateTime(current.updated_at)}</div>
+            <div>
+              <dt>Last Updated</dt>
+              <dd>{formatDateTime(current.updated_at)}</dd>
             </div>
-          </div>
+          </dl>
 
-          <div className="sp-preview-box">
-            <div className="sp-preview-title">Low-Stock Threshold</div>
-            {canSetThreshold ? (
-              <form onSubmit={handleSaveThreshold} className="sp-form-stack" noValidate>
-                {thresholdError && <Alert variant="danger">{thresholdError}</Alert>}
-                {thresholdSuccess && <Alert variant="success">{thresholdSuccess}</Alert>}
-                <div style={{ display: "flex", alignItems: "flex-end", gap: "var(--space-3)", flexWrap: "wrap" }}>
-                  <div style={{ flex: 1, minWidth: "200px" }}>
-                    <FormField
-                      label={`Reorder Threshold (${unit || "units"})`}
-                      htmlFor="detail-low-stock-threshold"
-                      optional
-                      hint="Leave blank to clear threshold alerts for this warehouse-product pair."
+          <section>
+            <h4 className="sp-doc-heading">Low-Stock Threshold</h4>
+            <div className="sp-doc-reason">
+              {canSetThreshold ? (
+                <form onSubmit={handleSaveThreshold} className="sp-form-stack" noValidate>
+                  {thresholdError && <Alert variant="danger">{thresholdError}</Alert>}
+                  {thresholdSuccess && <Alert variant="success">{thresholdSuccess}</Alert>}
+                  <div className="sp-threshold-row">
+                    <div>
+                      <FormField
+                        label={`Reorder Threshold (${unit || "units"})`}
+                        htmlFor="detail-low-stock-threshold"
+                        optional
+                        hint="Leave blank to clear threshold alerts for this warehouse-product pair."
+                      >
+                        <Input
+                          id="detail-low-stock-threshold"
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 25"
+                          value={thresholdInput}
+                          onChange={(e) => setThresholdInput(e.target.value)}
+                          hasError={Boolean(thresholdError)}
+                          disabled={isSavingThreshold}
+                        />
+                      </FormField>
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      isLoading={isSavingThreshold}
                     >
-                      <Input
-                        id="detail-low-stock-threshold"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 25"
-                        value={thresholdInput}
-                        onChange={(e) => setThresholdInput(e.target.value)}
-                        hasError={Boolean(thresholdError)}
-                        disabled={isSavingThreshold}
-                      />
-                    </FormField>
+                      Save Threshold
+                    </Button>
                   </div>
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    isLoading={isSavingThreshold}
-                  >
-                    Save Threshold
-                  </Button>
+                </form>
+              ) : (
+                <div className="sp-preview-row">
+                  <span>Configured threshold</span>
+                  <span className="sp-num-cell">
+                    {current.low_stock_threshold !== null &&
+                    current.low_stock_threshold !== undefined
+                      ? `${formatQty(current.low_stock_threshold)} ${unit}`
+                      : "Not set"}
+                  </span>
                 </div>
-              </form>
-            ) : (
-              <div className="sp-preview-row">
-                <span>Configured threshold</span>
-                <span className="sp-num-cell">
-                  {current.low_stock_threshold !== null &&
-                  current.low_stock_threshold !== undefined
-                    ? `${formatQty(current.low_stock_threshold)} ${unit}`
-                    : "Not set"}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="sp-form-section-title" style={{ marginBottom: "var(--space-2)" }}>
-              Recent Ledger Movements
+              )}
             </div>
+          </section>
+
+          <section>
+            <h4 className="sp-doc-heading">
+              Recent Ledger Movements
+            </h4>
             {isLoading ? (
               <TableSkeleton rows={3} columns={5} />
             ) : !detail || detail.recent_movements.length === 0 ? (
@@ -300,44 +307,46 @@ export function InventoryDetailDialog({
                 description="Movements for this product and warehouse will appear here."
               />
             ) : (
-              <DataTable>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Movement</th>
-                    <th>Reason / Ref</th>
-                    <th style={{ textAlign: "right" }}>Delta</th>
-                    <th style={{ textAlign: "right" }}>New Bal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.recent_movements.map((mv) => {
-                    const meta = getMovementTypeMeta(mv.movement_type);
-                    const isNeg = String(mv.quantity_delta).trim().startsWith("-");
-                    return (
-                      <tr key={mv.id}>
-                        <td style={{ whiteSpace: "nowrap" }}>
-                          {formatDateTime(mv.created_at)}
-                        </td>
-                        <td>
-                          <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
-                        </td>
-                        <td>
-                          {mv.reference_label ?? formatReasonCode(mv.reason_code)}
-                        </td>
-                        <td className={`sp-num-cell ${isNeg ? "sp-qty-neg" : "sp-qty-pos"}`}>
-                          {formatSignedQty(mv.quantity_delta)} {unit}
-                        </td>
-                        <td className="sp-num-cell">
-                          {formatQty(mv.new_balance)} {unit}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-doc-lines sp-move-lines" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">Date</th>
+                      <th role="columnheader">Movement</th>
+                      <th role="columnheader">Reason / Ref</th>
+                      <th role="columnheader" className="sp-num-cell">Delta</th>
+                      <th role="columnheader" className="sp-num-cell">New Bal</th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {detail.recent_movements.map((mv) => {
+                      const meta = getMovementTypeMeta(mv.movement_type);
+                      const isNeg = String(mv.quantity_delta).trim().startsWith("-");
+                      return (
+                        <tr role="row" key={mv.id}>
+                          <td role="cell" className="sp-doc-date" data-label="Date">
+                            {formatDateTime(mv.created_at)}
+                          </td>
+                          <td role="cell" className="sp-move-type">
+                            <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
+                          </td>
+                          <td role="cell" className="sp-move-ref" data-label="Reason / Ref">
+                            {mv.reference_label ?? formatReasonCode(mv.reason_code)}
+                          </td>
+                          <td role="cell" className={`sp-num-cell ${isNeg ? "sp-qty-out" : "sp-qty-pos"}`} data-label="Delta">
+                            {formatSignedQty(mv.quantity_delta)} {unit}
+                          </td>
+                          <td role="cell" className="sp-num-cell sp-doc-total" data-label="New Bal">
+                            {formatQty(mv.new_balance)} {unit}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
+          </section>
         </div>
       )}
     </Dialog>

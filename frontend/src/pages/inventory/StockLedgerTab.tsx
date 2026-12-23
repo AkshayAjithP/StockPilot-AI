@@ -7,7 +7,8 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  DataTable,
+  DateTimeText,
+  EmailText,
   EmptyState,
   FilterBar,
   Input,
@@ -16,6 +17,7 @@ import {
   Select,
   StatusBadge,
   TableSkeleton,
+  TextWithCodes,
 } from "../../components/ui";
 import type { ManagedCompany } from "../../types/companies";
 import type {
@@ -148,7 +150,7 @@ export function StockLedgerTab({
     <div className="sp-inventory-stack">
       {loadError && (
         <Alert variant="danger">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
+          <div className="sp-alert-row">
             <span>{loadError}</span>
             <Button variant="secondary" size="sm" onClick={onRetry}>
               <RefreshCw size={14} />
@@ -164,7 +166,7 @@ export function StockLedgerTab({
         </Alert>
       )}
 
-      <Card padding="none" ariaLabel="Stock ledger history">
+      <Card padding="none" className="sp-list-panel sp-list-panel-open" ariaLabel="Stock ledger history">
         <FilterBar
           searchValue={filters.search ?? ""}
           onSearchChange={(value) => onFiltersChange({ search: value, page: 1 })}
@@ -215,7 +217,7 @@ export function StockLedgerTab({
               </option>
             ))}
           </Select>
-          <div style={{ minWidth: "210px" }}>
+          <div className="sp-list-filter">
             <SearchableSelect
               ariaLabel="Filter ledger by product"
               placeholder="All products"
@@ -293,110 +295,113 @@ export function StockLedgerTab({
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Product</th>
-                  <th>Warehouse</th>
-                  <th>Movement</th>
-                  <th>Reference / Reason</th>
-                  <th style={{ textAlign: "right" }}>Qty Change</th>
-                  <th style={{ textAlign: "right" }}>Prev Bal</th>
-                  <th style={{ textAlign: "right" }}>New Bal</th>
-                  <th>Performed By</th>
-                  {canReverse && <th style={{ textAlign: "right" }}>Actions</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((entry) => {
-                  const meta = getMovementTypeMeta(entry.movement_type);
-                  const unit = formatShortUom(entry.product.unit_of_measure);
-                  const isNegative = String(entry.quantity_delta).trim().startsWith("-");
-                  const isReversible =
-                    canReverse &&
-                    REVERSIBLE_TYPES.has(entry.movement_type) &&
-                    entry.adjustment_status !== "REVERSED" &&
-                    !entry.reversal_of_ledger_id;
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-table sp-ledger-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Date</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Movement</th>
+                    <th role="columnheader">Reference / Reason</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">Qty Change</th>
+                    <th role="columnheader" className="sp-num-cell">Prev Bal</th>
+                    <th role="columnheader" className="sp-num-cell">New Bal</th>
+                    <th role="columnheader" className="sp-rule-left">Performed By</th>
+                    {canReverse && <th role="columnheader">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {items.map((entry) => {
+                    const meta = getMovementTypeMeta(entry.movement_type);
+                    const unit = formatShortUom(entry.product.unit_of_measure);
+                    const isNegative = String(entry.quantity_delta).trim().startsWith("-");
+                    const isReversible =
+                      canReverse &&
+                      REVERSIBLE_TYPES.has(entry.movement_type) &&
+                      entry.adjustment_status !== "REVERSED" &&
+                      !entry.reversal_of_ledger_id;
 
-                  return (
-                    <tr key={entry.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        <div>{formatDateTime(entry.created_at)}</div>
-                        <div className="sp-field-hint">Txn: {formatDateTime(entry.transaction_date)}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "var(--font-medium)" }}>
-                          {entry.product.name}
-                        </div>
-                        <div className="sp-mono-code">{entry.product.sku}</div>
-                      </td>
-                      <td>
-                        <div>{entry.warehouse.name}</div>
-                        <div className="sp-mono-code">{entry.warehouse.code}</div>
-                      </td>
-                      <td>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", alignItems: "flex-start" }}>
-                          <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
-                          {entry.adjustment_status === "REVERSED" && (
-                            <StatusBadge variant="neutral">Reversed</StatusBadge>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <div>
-                          {entry.reference_label ??
-                            formatReasonCode(entry.reason_code)}
-                        </div>
-                        {entry.remarks && (
-                          <div className="sp-field-hint" title={entry.remarks}>
-                            {entry.remarks}
-                          </div>
-                        )}
-                      </td>
-                      <td
-                        className={`sp-num-cell ${isNegative ? "sp-qty-neg" : "sp-qty-pos"}`}
-                      >
-                        {formatSignedQty(entry.quantity_delta)} {unit}
-                      </td>
-                      <td className="sp-num-cell">
-                        {formatQty(entry.previous_balance)} {unit}
-                      </td>
-                      <td className="sp-num-cell">
-                        <strong>
-                          {formatQty(entry.new_balance)} {unit}
-                        </strong>
-                      </td>
-                      <td>
-                        <div>{entry.created_by_user?.full_name ?? "—"}</div>
-                        {entry.created_by_user?.email && (
-                          <div className="sp-field-hint">
-                            {entry.created_by_user.email}
-                          </div>
-                        )}
-                      </td>
-                      {canReverse && (
-                        <td>
-                          <div className="sp-table-actions">
-                            {isReversible && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => openReverseDialog(entry)}
-                                title="Create a compensating reversal entry"
-                              >
-                                <RotateCcw size={14} />
-                                <span>Reverse</span>
-                              </Button>
+                    return (
+                      <tr role="row" key={entry.id}>
+                        <td role="cell" className="sp-doc-date" data-label="Date">
+                          <div><DateTimeText text={formatDateTime(entry.created_at)} /></div>
+                          <div className="sp-doc-meta">Txn: <DateTimeText text={formatDateTime(entry.transaction_date)} /></div>
+                        </td>
+                        <td role="cell" className="sp-doc-party">
+                          <strong>
+                            {entry.product.name}
+                          </strong>
+                          <div className="sp-mono-code">{entry.product.sku}</div>
+                        </td>
+                        <td role="cell" className="sp-doc-site" data-label="Warehouse">
+                          <div>{entry.warehouse.name}</div>
+                          <div className="sp-mono-code">{entry.warehouse.code}</div>
+                        </td>
+                        <td role="cell" className="sp-doc-status">
+                          <div className="sp-ledger-badges">
+                            <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
+                            {entry.adjustment_status === "REVERSED" && (
+                              <StatusBadge variant="neutral">Reversed</StatusBadge>
                             )}
                           </div>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
+                        <td role="cell" className="sp-ledger-ref" data-label="Reference / Reason">
+                          <div className="sp-ledger-doc">
+                            {entry.reference_label ??
+                              formatReasonCode(entry.reason_code)}
+                          </div>
+                          {entry.remarks && (
+                            <div className="sp-doc-meta" title={entry.remarks}>
+                              <TextWithCodes text={entry.remarks} />
+                            </div>
+                          )}
+                        </td>
+                        <td role="cell"
+                          className={`sp-num-cell sp-ledger-change sp-rule-left ${isNegative ? "sp-qty-out" : "sp-qty-pos"}`}
+                          data-label="Qty Change"
+                        >
+                          {formatSignedQty(entry.quantity_delta)} {unit}
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-ledger-prev" data-label="Prev Bal">
+                          {formatQty(entry.previous_balance)} {unit}
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-ledger-new" data-label="New Bal">
+                          <strong>
+                            {formatQty(entry.new_balance)} {unit}
+                          </strong>
+                        </td>
+                        <td role="cell" className="sp-ledger-by sp-rule-left" data-label="Performed By">
+                          <div>{entry.created_by_user?.full_name ?? "—"}</div>
+                          {entry.created_by_user?.email && (
+                            <div className="sp-doc-meta">
+                              <EmailText email={entry.created_by_user.email} />
+                            </div>
+                          )}
+                        </td>
+                        {canReverse && (
+                          <td role="cell" className="sp-doc-actions">
+                            <div>
+                              {isReversible && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openReverseDialog(entry)}
+                                  title="Create a compensating reversal entry"
+                                >
+                                  <RotateCcw size={14} />
+                                  <span>Reverse</span>
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={page}

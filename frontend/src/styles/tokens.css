@@ -1,111 +1,145 @@
 :root {
-  /* Brand & Accent (Enterprise Blue) */
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-active: #1e3a8a;
-  --color-primary-soft: #eff6ff;
-  --color-primary-border: #bfdbfe;
-  --color-primary-text: #1e40af;
+  /* Values follow docs/redesign/PLAN.md, section 3 */
+
+  /* Primary (petrol): actions and approval only */
+  --color-primary: #0e5a6b;
+  --color-primary-hover: #0b4857;
+  --color-primary-active: #083843;
+  --color-primary-soft: #e3eff1;
+  --color-primary-text: #0b4857;
 
   /* Neutrals & Surfaces */
-  --color-bg: #f8fafc;
+  --color-bg: #f3f5f5;
   --color-surface: #ffffff;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #f1f5f9;
-  --color-surface-hover: #f8fafc;
-  --color-border: #e2e8f0;
-  --color-border-subtle: #f1f5f9;
-  --color-border-strong: #cbd5e1;
+  --color-surface-muted: #e9eded;
+  --color-surface-subtle: #f8fafa;
+  --color-surface-hover: #f8fafa;
+  --color-table-head: #e9eded;
+  --color-border: #d5dcdd;
+  --color-border-subtle: #e9eded;
+  --color-border-strong: #849194;
+  --color-backdrop: rgb(22 40 45 / 45%);
 
   /* Text Hierarchy */
-  --color-text: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748b;
+  --color-text: #1a2224;
+  --color-text-secondary: #465356;
+  --color-text-muted: #5c696c;
   --color-text-inverse: #ffffff;
 
-  /* Semantic: Success */
-  --color-success: #15803d;
-  --color-success-bg: #f0fdf4;
-  --color-success-border: #bbf7d0;
-  --color-success-text: #166534;
+  /* Sidebar and other dark petrol surfaces */
+  --color-sidebar-bg: #16282d;
+  --color-sidebar-text: #c6d2d4;
+  --color-sidebar-label: #8fa3a7;
+  --color-sidebar-border: #2a3e44;
+  --color-sidebar-active-bg: #0e5a6b;
+  --color-sidebar-active-text: #ffffff;
 
-  /* Semantic: Warning */
-  --color-warning: #b45309;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-text: #92400e;
+  /* Status: Neutral */
+  --color-neutral-bg: #e9eded;
+  --color-neutral-border: #c3ccce;
+  --color-neutral-text: #465356;
 
-  /* Semantic: Danger */
-  --color-danger: #b91c1c;
-  --color-danger-hover: #991b1b;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
-  --color-danger-text: #b91c1c;
+  /* Status: Success */
+  --color-success-bg: #edf4e6;
+  --color-success-border: #bfd3ac;
+  --color-success-text: #3b6b1c;
 
-  /* Semantic: Info */
-  --color-info-bg: #f0f9ff;
-  --color-info-border: #bae6fd;
-  --color-info-text: #0369a1;
+  /* Status: Warning */
+  --color-warning: #8a4b08;
+  --color-warning-bg: #fcf1dc;
+  --color-warning-border: #e6cb97;
+  --color-warning-text: #8a4b08;
 
-  /* Typography */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Status: Danger */
+  --color-danger: #a82a22;
+  --color-danger-hover: #8a211a;
+  --color-danger-bg: #fbebe9;
+  --color-danger-border: #e8bcb8;
+  --color-danger-text: #a82a22;
+
+  /* Status: Info */
+  --color-info-bg: #eaeff8;
+  --color-info-border: #b9c7e3;
+  --color-info-text: #2f4f8f;
+
+  /* Status: Approved badge */
+  --color-approved-bg: #c4dde2;
+  --color-approved-border: #0e5a6b;
+  --color-approved-text: #083843;
+
+  /* Fulfilment meter and stock level bar */
+  --meter-height: 4px;
+  --color-meter-track: #d5dcdd;
+  --color-meter-partial: #465356;
+  --color-meter-complete: #3b6b1c;
+  --color-stock-bar-fill: #8a4b08;
+  --color-stock-bar-above: #465356;
+  --color-stock-bar-mark: #1a2224;
+
+  /* Typography: 12, 13, 14, 16, 20, 24 px */
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --text-xs: 0.75rem;
-  --text-sm: 0.84375rem;
-  --text-base: 0.90625rem;
-  --text-md: 0.96875rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.3125rem;
-  --text-2xl: 1.5625rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
 
   --font-normal: 400;
   --font-medium: 500;
   --font-semibold: 600;
-  --font-bold: 700;
 
-  /* Spacing Scale */
+  /* Spacing: 4, 8, 12, 16, 24, 32 px */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-5: 1.25rem;
+  --space-5: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
+  --space-12: 2rem;
 
   /* Control & Button Sizing */
   --control-height-sm: 32px;
-  --control-height-md: 38px;
-  --control-height-lg: 42px;
+  --control-height-md: 36px;
   --btn-height-sm: 32px;
-  --btn-height-md: 38px;
-  --btn-height-lg: 42px;
+  --btn-height-md: 36px;
+  --btn-height-lg: 44px;
 
   /* Layout */
-  --sidebar-width: 244px;
-  --topnav-height: 60px;
+  --sidebar-width: 232px;
+  --topnav-height: 56px;
 
-  /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
+  /* Radii: 4 px controls and badges, 6 px panels and dialogs */
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
   --radius-full: 9999px;
 
-  /* Elevation */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
-  --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.06);
-  --shadow-focus: 0 0 0 3px rgba(29, 78, 216, 0.16);
-  --shadow-focus-danger: 0 0 0 3px rgba(185, 28, 28, 0.16);
+  /* Elevation: only things that float. xs is for resting surfaces, so it draws nothing */
+  --shadow-xs: 0 0 0 transparent;
+  --shadow-sm: 0 2px 6px rgb(22 40 45 / 12%);
+  --shadow-md: 0 6px 16px rgb(22 40 45 / 14%);
+  --shadow-lg: 0 16px 40px rgb(22 40 45 / 24%);
+  --shadow-focus: 0 0 0 3px rgb(14 90 107 / 20%);
+  --shadow-focus-danger: 0 0 0 3px rgb(168 42 34 / 18%);
 
   /* Transitions */
   --transition-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-base: 160ms cubic-bezier(0.2, 0, 0, 1);
 
   /* Z-index layers */
   --z-dropdown: 40;
   --z-modal: 60;
+}
+
+/* Phones: every control is a 44 px touch target */
+@media (max-width: 768px) {
+  :root {
+    --control-height-sm: 44px;
+    --control-height-md: 44px;
+    --btn-height-sm: 44px;
+    --btn-height-md: 44px;
+  }
 }

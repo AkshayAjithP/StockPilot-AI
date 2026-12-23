@@ -3,7 +3,7 @@ import { Skeleton } from "./DataDisplay";
 
 export interface StatCardProps {
   label: string;
-  value: string | number;
+  value: ReactNode;
   subtext?: string;
   icon?: ReactNode;
   tone?: "default" | "primary" | "success" | "warning" | "danger";

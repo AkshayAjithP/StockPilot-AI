@@ -5,10 +5,10 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   EmptyState,
   PageHeader,
   StatusBadge,
+  TableSkeleton,
   Tabs,
 } from "../components/ui";
 import { useWarehouseContext } from "../context/WarehouseContext";
@@ -77,12 +77,12 @@ export function LocationsPage() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Zones & Bins"
         subtitle="Physical warehouse zones, bins, and bin-level stock visibility."
         actions={
-          <Button variant="secondary" size="sm" onClick={loadAll} disabled={loading}>
+          <Button variant="secondary" onClick={loadAll} disabled={loading}>
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </Button>
         }
@@ -91,6 +91,7 @@ export function LocationsPage() {
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
       <Tabs
+        className="sp-tabs-joined"
         activeId={tab}
         onChange={(id) => setTab(id as "zones" | "bins" | "stock")}
         items={[
@@ -101,106 +102,118 @@ export function LocationsPage() {
       />
 
       {tab === "bins" ? (
-        <Card>
-          {bins.length === 0 ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && bins.length === 0 ? (
+            <TableSkeleton />
+          ) : bins.length === 0 ? (
             <EmptyState
               icon={<MapPin size={22} />}
               title="No bins configured"
               description="Define physical bin locations within your warehouse zones."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Max Capacity</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bins.map((b) => (
-                  <tr key={b.id}>
-                    <td className="font-mono text-xs font-medium">{b.code}</td>
-                    <td className="text-sm">{b.name}</td>
-                    <td className="text-xs">{b.bin_type}</td>
-                    <td className="font-mono text-xs">{b.max_capacity ?? "—"}</td>
-                    <td>
-                      <StatusBadge variant={b.is_active ? "success" : "neutral"}>
-                        {b.is_active ? "Active" : "Inactive"}
-                      </StatusBadge>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-fact-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Code</th>
+                    <th role="columnheader">Name</th>
+                    <th role="columnheader">Type</th>
+                    <th role="columnheader" className="sp-num-cell">Max Capacity</th>
+                    <th role="columnheader">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {bins.map((b) => (
+                    <tr role="row" key={b.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{b.code}</strong></td>
+                      <td role="cell" data-label="Name">{b.name}</td>
+                      <td role="cell" data-label="Type">{b.bin_type}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Max Capacity">{b.max_capacity ?? "—"}</td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={b.is_active ? "success" : "neutral"}>
+                          {b.is_active ? "Active" : "Inactive"}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       ) : null}
 
       {tab === "zones" ? (
-        <Card>
-          {zones.length === 0 ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && zones.length === 0 ? (
+            <TableSkeleton />
+          ) : zones.length === 0 ? (
             <EmptyState
               icon={<MapPin size={22} />}
               title="No zones configured"
               description="Create logical warehouse zones to group your bins."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Name</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {zones.map((z) => (
-                  <tr key={z.id}>
-                    <td className="font-mono text-xs font-medium">{z.code}</td>
-                    <td className="text-sm">{z.name}</td>
-                    <td>
-                      <StatusBadge variant={z.is_active ? "success" : "neutral"}>
-                        {z.is_active ? "Active" : "Inactive"}
-                      </StatusBadge>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-fact-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Code</th>
+                    <th role="columnheader">Name</th>
+                    <th role="columnheader">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {zones.map((z) => (
+                    <tr role="row" key={z.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{z.code}</strong></td>
+                      <td role="cell" className="is-wide" data-label="Name">{z.name}</td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={z.is_active ? "success" : "neutral"}>
+                          {z.is_active ? "Active" : "Inactive"}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       ) : null}
 
       {tab === "stock" ? (
-        <Card>
-          {stock.length === 0 ? (
+        <Card padding="none" className="sp-list-panel">
+          {loading && stock.length === 0 ? (
+            <TableSkeleton />
+          ) : stock.length === 0 ? (
             <EmptyState
               icon={<MapPin size={22} />}
               title="No bin stock allocations"
               description="Assign inventory quantities to bins to track physical stock locations."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Bin ID</th>
-                  <th>Product ID</th>
-                  <th>Quantity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stock.map((s) => (
-                  <tr key={s.id}>
-                    <td className="font-mono text-xs">{s.bin_id.slice(0, 8)}…</td>
-                    <td className="font-mono text-xs">{s.product_id.slice(0, 8)}…</td>
-                    <td className="font-mono text-xs font-medium">{s.quantity}</td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-fact-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Bin ID</th>
+                    <th role="columnheader">Product ID</th>
+                    <th role="columnheader" className="sp-num-cell">Quantity</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {stock.map((s) => (
+                    <tr role="row" key={s.id}>
+                      <td role="cell" className="sp-mono-code" data-label="Bin ID">{s.bin_id.slice(0, 8)}…</td>
+                      <td role="cell" className="sp-mono-code" data-label="Product ID">{s.product_id.slice(0, 8)}…</td>
+                      <td role="cell" className="sp-num-cell sp-doc-qty" data-label="Quantity">{s.quantity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       ) : null}

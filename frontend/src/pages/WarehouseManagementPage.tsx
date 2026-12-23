@@ -16,8 +16,7 @@ import {
   updateWarehouseRequest,
   updateWarehouseStatusRequest,
 } from "../api/warehouses";
-import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
-import { Spinner } from "../components/ui/Spinner";
+import { AutocompleteInput, Button, EmptyState, Pagination, StatusBadge, TableSkeleton } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import type { ManagedCompany } from "../types/companies";
 import type { Warehouse } from "../types/warehouses";
@@ -138,20 +137,18 @@ export function WarehouseManagementPage() {
 
   if (!canManageMasterData) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <div className="sp-page-header">
           <h1 className="sp-page-title">Warehouses</h1>
           <p className="sp-page-subtitle">Manage warehouse sites and locations.</p>
         </div>
 
-        <section className="sp-card sp-placeholder-card" role="alert">
-          <div className="sp-placeholder-icon" aria-hidden="true">
-            <ShieldAlert size={24} />
-          </div>
-          <h2 className="sp-placeholder-title">Administrator access required</h2>
-          <p className="sp-placeholder-desc">
-            Only authenticated Super Admins or Company Admins can create, edit, or manage warehouses.
-          </p>
+        <section className="sp-card-surface" role="alert">
+          <EmptyState
+            icon={<ShieldAlert size={22} />}
+            title="Administrator access required"
+            description="Only authenticated Super Admins or Company Admins can create, edit, or manage warehouses."
+          />
         </section>
       </div>
     );
@@ -286,10 +283,10 @@ export function WarehouseManagementPage() {
   }
 
   return (
-    <div>
+    <div className="sp-inventory-stack">
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <h1 className="sp-page-title sp-title-row">
             <span>Warehouses</span>
             {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
           </h1>
@@ -321,17 +318,17 @@ export function WarehouseManagementPage() {
         )}
       </div>
 
-      <div className="sp-settings-stack">
+      <div className="sp-inventory-stack">
         {actionSuccess && (
           <div className="sp-alert sp-alert-success" role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
         {actionError && (
           <div className="sp-alert sp-alert-danger" role="alert">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
@@ -354,10 +351,10 @@ export function WarehouseManagementPage() {
               </div>
             </div>
 
-            <form className="sp-login-form sp-create-user-form" onSubmit={handleSubmit} noValidate>
+            <form className="sp-form-stack sp-record-form" onSubmit={handleSubmit} noValidate>
               {formError && (
                 <div className="sp-alert sp-alert-danger" role="alert">
-                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                   <span>{formError}</span>
                 </div>
               )}
@@ -467,7 +464,7 @@ export function WarehouseManagementPage() {
 
               <div className="sp-field">
                 <label htmlFor="warehouse-description" className="sp-label">
-                  Description <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>(optional)</span>
+                  Description <span className="sp-field-optional">(optional)</span>
                 </label>
                 <textarea
                   id="warehouse-description"
@@ -481,7 +478,10 @@ export function WarehouseManagementPage() {
                 />
               </div>
 
-              <div className="sp-settings-actions sp-actions-row">
+              <div className="sp-form-actions">
+                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
+                  Cancel
+                </Button>
                 <Button type="submit" isLoading={isSaving}>
                   {isSaving
                     ? "Saving…"
@@ -489,15 +489,12 @@ export function WarehouseManagementPage() {
                       ? "Save changes"
                       : "Create warehouse"}
                 </Button>
-                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
-                  Cancel
-                </Button>
               </div>
             </form>
           </section>
         )}
 
-        <section className="sp-card sp-table-card" aria-label="Company warehouses">
+        <section className="sp-card sp-table-card sp-list-panel" aria-label="Company warehouses">
           {isSuperAdmin && (
             <div className="sp-toolbar">
               <div className="sp-toolbar-filters">
@@ -518,97 +515,101 @@ export function WarehouseManagementPage() {
             </div>
           )}
           {isLoading ? (
-            <div className="sp-table-state" role="status">
-              <Spinner size={20} />
-              <span>Loading warehouses…</span>
+            <div role="status">
+              <p className="sp-loading-note">Loading warehouses…</p>
+              <TableSkeleton />
             </div>
           ) : loadError ? (
-            <div className="sp-table-state">
+            <div className="sp-list-note">
               <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                 <span>{loadError}</span>
               </div>
             </div>
           ) : warehouses.length === 0 ? (
-            <div className="sp-table-state">
-              <span>No warehouses yet. Click &ldquo;Add Warehouse&rdquo; to create your first location.</span>
-            </div>
+            <EmptyState
+              icon={<WarehouseIcon size={22} />}
+              title="No warehouses yet."
+              description="Click “Add Warehouse” to create your first location."
+            />
           ) : (
-            <div className="sp-table-wrap">
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>Warehouse</th>
-                    {isSuperAdmin && <th>Company</th>}
-                    <th>Code</th>
-                    <th>Location</th>
-                    <th>Description</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {warehouses.map((warehouse) => {
-                    const isBusy = pendingWarehouseId === warehouse.id;
-                    return (
-                      <tr key={warehouse.id}>
-                        <td className="sp-table-primary">{warehouse.name}</td>
-                        {isSuperAdmin && (
-                          <td className="sp-table-secondary">
-                            {(warehouse.company_id && companyNameById.get(warehouse.company_id)) ?? "—"}
+            <>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">Warehouse</th>
+                      {isSuperAdmin && <th role="columnheader">Company</th>}
+                      <th role="columnheader">Code</th>
+                      <th role="columnheader">Location</th>
+                      <th role="columnheader">Description</th>
+                      <th role="columnheader">Status</th>
+                      <th role="columnheader">Created</th>
+                      {canWrite && <th role="columnheader">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {warehouses.map((warehouse) => {
+                      const isBusy = pendingWarehouseId === warehouse.id;
+                      return (
+                        <tr role="row" key={warehouse.id}>
+                          <td role="cell" className="sp-rec-lead"><strong>{warehouse.name}</strong></td>
+                          {isSuperAdmin && (
+                            <td role="cell" className="sp-table-secondary is-wide" data-label="Company">
+                              {(warehouse.company_id && companyNameById.get(warehouse.company_id)) ?? "—"}
+                            </td>
+                          )}
+                          <td role="cell" className="sp-rec-code" data-label="Code">
+                            <span className="sp-mono-code">{warehouse.code}</span>
                           </td>
-                        )}
-                        <td>
-                          <span className="sp-badge sp-badge-neutral">{warehouse.code}</span>
-                        </td>
-                        <td className="sp-table-secondary">{warehouse.address ?? "—"}</td>
-                        <td className="sp-table-secondary sp-table-desc" title={warehouse.description ?? undefined}>
-                          {warehouse.description ?? "—"}
-                        </td>
-                        <td>
-                          <span
-                            className={`sp-badge ${
-                              warehouse.is_active ? "sp-badge-success" : "sp-badge-danger"
-                            }`}
-                          >
-                            {warehouse.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                        <td className="sp-table-secondary">{formatDate(warehouse.created_at)}</td>
-                        {canWrite && (
-                        <td style={{ textAlign: "right" }}>
-                          <div className="sp-table-actions">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => openEditForm(warehouse)}
-                              disabled={isBusy}
+                          <td role="cell" className="sp-table-secondary is-wide" data-label="Location">{warehouse.address ?? "—"}</td>
+                          <td role="cell" className="sp-table-secondary sp-table-desc is-wide" data-label="Description" title={warehouse.description ?? undefined}>
+                            {warehouse.description ?? "—"}
+                          </td>
+                          <td role="cell" className="sp-rec-mark">
+                            <span
+                              className={`sp-badge ${
+                                warehouse.is_active ? "sp-badge-success" : "sp-badge-neutral"
+                              }`}
                             >
-                              <Pencil size={13} aria-hidden="true" /> Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => handleToggleStatus(warehouse)}
-                              disabled={isBusy}
-                            >
-                              {isBusy
-                                ? "Saving…"
-                                : warehouse.is_active
-                                  ? "Deactivate"
-                                  : "Activate"}
-                            </Button>
-                          </div>
-                        </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                              {warehouse.is_active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td role="cell" className="sp-table-secondary sp-doc-date" data-label="Created">{formatDate(warehouse.created_at)}</td>
+                          {canWrite && (
+                          <td role="cell" className="sp-doc-actions">
+                            <div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="sp-btn-sm"
+                                onClick={() => openEditForm(warehouse)}
+                                disabled={isBusy}
+                              >
+                                <Pencil size={13} aria-hidden="true" /> Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="sp-btn-sm"
+                                onClick={() => handleToggleStatus(warehouse)}
+                                disabled={isBusy}
+                              >
+                                {isBusy
+                                  ? "Saving…"
+                                  : warehouse.is_active
+                                    ? "Deactivate"
+                                    : "Activate"}
+                              </Button>
+                            </div>
+                          </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
               <Pagination
                 page={page}
                 pageSize={pageSize}
@@ -619,7 +620,7 @@ export function WarehouseManagementPage() {
                   setPage(1);
                 }}
               />
-            </div>
+            </>
           )}
         </section>
       </div>

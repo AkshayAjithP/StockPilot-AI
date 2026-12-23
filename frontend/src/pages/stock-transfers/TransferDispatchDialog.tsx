@@ -103,19 +103,28 @@ export function TransferDispatchDialog({
       >
         <div className="sp-inventory-stack">
           {error && <Alert variant="danger">{error}</Alert>}
-          <div className="sp-po-lines-scroll">
-            <table className="sp-table">
-              <thead>
-                <tr><th>Product</th><th className="sp-num-cell">Approved</th><th className="sp-num-cell">Dispatched</th><th className="sp-num-cell">Remaining</th><th style={{ width: 130 }}>Dispatch Now</th></tr>
+          <div className="sp-table-wrap sp-lines-panel">
+            <table className="sp-table sp-ruled-list sp-receipt-lines" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Product</th>
+                  <th role="columnheader" className="sp-num-cell sp-rule-left">Approved</th>
+                  <th role="columnheader" className="sp-num-cell">Dispatched</th>
+                  <th role="columnheader" className="sp-num-cell">Remaining</th>
+                  <th role="columnheader" className="sp-receipt-qty sp-rule-left">Dispatch Now</th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {transfer.lines.map((ln) => (
-                  <tr key={ln.id}>
-                    <td><strong>{ln.product.name}</strong><div className="sp-muted sp-mono-code">{ln.product.sku} · {ln.uom}</div></td>
-                    <td className="sp-num-cell">{formatQty(ln.approved_qty)}</td>
-                    <td className="sp-num-cell">{formatQty(ln.dispatched_qty)}</td>
-                    <td className="sp-num-cell">{formatQty(ln.outstanding_dispatch_qty)}</td>
-                    <td><Input type="number" min="0" step="0.0001" value={qtys[ln.id] ?? "0"} onChange={(e) => setQtys((p) => ({ ...p, [ln.id]: e.target.value }))} /></td>
+                  <tr role="row" key={ln.id}>
+                    <td role="cell" className="sp-line-product">
+                      <strong>{ln.product.name}</strong>
+                      <div><span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}</div>
+                    </td>
+                    <td role="cell" className="sp-num-cell is-third sp-line-ordered sp-rule-left" data-label="Approved">{formatQty(ln.approved_qty)}</td>
+                    <td role="cell" className="sp-num-cell is-third" data-label="Dispatched">{formatQty(ln.dispatched_qty)}</td>
+                    <td role="cell" className="sp-num-cell is-third sp-line-remaining" data-label="Remaining">{formatQty(ln.outstanding_dispatch_qty)}</td>
+                    <td role="cell" className="sp-receipt-only sp-rule-left" data-label="Dispatch Now"><Input type="number" min="0" step="0.0001" value={qtys[ln.id] ?? "0"} onChange={(e) => setQtys((p) => ({ ...p, [ln.id]: e.target.value }))} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -124,7 +133,7 @@ export function TransferDispatchDialog({
           {exceedsApproved && canOverride && (
             <Alert variant="warning">
               <div className="sp-inventory-stack">
-                <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <label className="sp-receipt-override">
                   <input type="checkbox" checked={overrideChecked} onChange={(e) => setOverrideChecked(e.target.checked)} />
                   <strong>Override approved quantity mismatch</strong>
                 </label>

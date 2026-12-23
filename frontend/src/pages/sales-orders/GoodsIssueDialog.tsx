@@ -114,34 +114,34 @@ export function GoodsIssueDialog({ isOpen, onClose, so, onPosted }: GoodsIssueDi
       >
         <div className="sp-inventory-stack">
           {error && <Alert variant="danger">{error}</Alert>}
-          <div className="sp-po-lines-scroll">
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th className="sp-num-cell">Ordered</th>
-                  <th className="sp-num-cell">Fulfilled</th>
-                  <th className="sp-num-cell">Reserved</th>
-                  <th className="sp-num-cell">Remaining</th>
-                  <th style={{ width: 120 }}>Issue Now</th>
-                  <th style={{ minWidth: 160 }}>Remarks</th>
+          <div className="sp-table-wrap sp-lines-panel">
+            <table className="sp-table sp-ruled-list sp-receipt-lines" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Product</th>
+                  <th role="columnheader" className="sp-num-cell sp-rule-left">Ordered</th>
+                  <th role="columnheader" className="sp-num-cell">Fulfilled</th>
+                  <th role="columnheader" className="sp-num-cell">Reserved</th>
+                  <th role="columnheader" className="sp-num-cell">Remaining</th>
+                  <th role="columnheader" className="sp-receipt-qty sp-rule-left">Issue Now</th>
+                  <th role="columnheader" className="sp-receipt-reason">Remarks</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {so.lines.map((ln) => {
                   const d = drafts.find((x) => x.so_line_id === ln.id);
                   if (!d) return null;
                   return (
-                    <tr key={ln.id}>
-                      <td>
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-product">
                         <strong>{ln.product.name}</strong>
-                        <div className="sp-muted sp-mono-code">{ln.product.sku} · {ln.uom}</div>
+                        <div><span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}</div>
                       </td>
-                      <td className="sp-num-cell">{formatQty(ln.ordered_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.fulfilled_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.reserved_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.remaining_qty)}</td>
-                      <td>
+                      <td role="cell" className="sp-num-cell sp-line-ordered sp-rule-left" data-label="Ordered">{formatQty(ln.ordered_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Fulfilled">{formatQty(ln.fulfilled_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Reserved">{formatQty(ln.reserved_qty)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-remaining" data-label="Remaining">{formatQty(ln.remaining_qty)}</td>
+                      <td role="cell" className="sp-receipt-only sp-rule-left" data-label="Issue Now">
                         <Input
                           type="number"
                           min="0"
@@ -152,7 +152,7 @@ export function GoodsIssueDialog({ isOpen, onClose, so, onPosted }: GoodsIssueDi
                           }
                         />
                       </td>
-                      <td>
+                      <td role="cell" className="sp-receipt-reason" data-label="Remarks">
                         <Input
                           placeholder="Optional..."
                           value={d.remarks}
@@ -167,12 +167,20 @@ export function GoodsIssueDialog({ isOpen, onClose, so, onPosted }: GoodsIssueDi
               </tbody>
             </table>
           </div>
-          <FormField label="Issue Notes">
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Dispatch reference, carrier details..." />
-          </FormField>
-          <div className="sp-po-summary-box">
-            <div className="sp-po-summary-row"><span>Lines to Issue</span><strong>{active.length}</strong></div>
-            <div className="sp-po-summary-row"><span>Total Issue Qty</span><strong className="sp-po-summary-value">{totalIssued}</strong></div>
+          <div className="sp-receipt-under">
+            <FormField label="Issue Notes">
+              <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Dispatch reference, carrier details..." />
+            </FormField>
+            <dl className="sp-doc-totals">
+              <div>
+                <dt>Lines to Issue</dt>
+                <dd>{active.length}</dd>
+              </div>
+              <div>
+                <dt>Total Issue Qty</dt>
+                <dd>{totalIssued}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </Dialog>

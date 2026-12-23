@@ -12,7 +12,6 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   EmptyState,
   PageHeader,
   Pagination,
@@ -59,12 +58,12 @@ export function ValuationPage() {
   }, [loadAll]);
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Inventory Valuation"
         subtitle="Moving Weighted Average Cost (WAC) carrying values, COGS, unvalued items, and immutable valuation movements."
         actions={
-          <Button variant="secondary" size="sm" onClick={loadAll} disabled={loading}>
+          <Button variant="secondary" onClick={loadAll} disabled={loading}>
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
             Refresh
           </Button>
@@ -74,15 +73,18 @@ export function ValuationPage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       {summary && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Total Inventory Value" value={`${summary.currency} ${summary.total_inventory_value}`} />
-          <StatCard label="Total COGS" value={`${summary.currency} ${summary.total_cogs}`} />
-          <StatCard label="Valued SKUs" value={String(summary.valued_sku_count)} />
-          <StatCard label="Unvalued SKUs" value={String(summary.unvalued_sku_count)} />
-        </div>
+        <Card padding="none" className="sp-list-panel">
+          <div className="sp-stat-grid is-money">
+            <StatCard label="Total Inventory Value" value={`${summary.currency} ${summary.total_inventory_value}`} />
+            <StatCard label="Total COGS" value={`${summary.currency} ${summary.total_cogs}`} />
+            <StatCard label="Valued SKUs" value={String(summary.valued_sku_count)} />
+            <StatCard label="Unvalued SKUs" value={String(summary.unvalued_sku_count)} />
+          </div>
+        </Card>
       )}
 
       <Tabs
+        className="sp-tabs-joined"
         items={[
           { id: "balances", label: "Current Valuation" },
           { id: "movements", label: "Valuation Movements" },
@@ -91,7 +93,7 @@ export function ValuationPage() {
         onChange={(id) => setTab(id as "balances" | "movements")}
       />
 
-      <Card>
+      <Card padding="none" className="sp-list-panel">
         {loading ? (
           <TableSkeleton rows={5} columns={6} />
         ) : tab === "balances" ? (
@@ -102,41 +104,43 @@ export function ValuationPage() {
               description="Valuation balances will appear as inventory is received or valued."
             />
           ) : (
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Warehouse</th>
-                  <th>Product</th>
-                  <th>On-Hand</th>
-                  <th>Avg Unit Cost</th>
-                  <th>Total Value</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.items.map((item) => (
-                  <tr key={`${item.warehouse_id}-${item.product_id}`}>
-                    <td>{item.warehouse_code}</td>
-                    <td>
-                      <div className="font-medium text-sm">{item.product_name}</div>
-                      <div className="text-xs text-slate-500">{item.product_sku}</div>
-                    </td>
-                    <td className="font-mono text-xs">{item.on_hand_qty}</td>
-                    <td className="font-mono text-xs">
-                      {item.average_unit_cost ? `${item.currency} ${item.average_unit_cost}` : "—"}
-                    </td>
-                    <td className="font-mono text-xs">
-                      {item.total_value ? `${item.currency} ${item.total_value}` : "—"}
-                    </td>
-                    <td>
-                      <StatusBadge variant={item.is_valued ? "success" : "warning"}>
-                        {item.is_valued ? "Valued" : "Unvalued"}
-                      </StatusBadge>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader" className="sp-num-cell">On-Hand</th>
+                    <th role="columnheader" className="sp-num-cell">Avg Unit Cost</th>
+                    <th role="columnheader" className="sp-num-cell">Total Value</th>
+                    <th role="columnheader">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {summary.items.map((item) => (
+                    <tr role="row" key={`${item.warehouse_id}-${item.product_id}`}>
+                      <td role="cell" className="sp-mono-code" data-label="Warehouse">{item.warehouse_code}</td>
+                      <td role="cell" className="sp-doc-party" data-label="Product">
+                        <strong>{item.product_name}</strong>
+                        <div className="sp-mono-code">{item.product_sku}</div>
+                      </td>
+                      <td role="cell" className="sp-num-cell" data-label="On-Hand">{item.on_hand_qty}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Avg Unit Cost">
+                        {item.average_unit_cost ? `${item.currency} ${item.average_unit_cost}` : "—"}
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-doc-total" data-label="Total Value">
+                        {item.total_value ? `${item.currency} ${item.total_value}` : "—"}
+                      </td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={item.is_valued ? "success" : "warning"}>
+                          {item.is_valued ? "Valued" : "Unvalued"}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )
         ) : !movements || movements.items.length === 0 ? (
           <EmptyState
@@ -146,32 +150,34 @@ export function ValuationPage() {
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Warehouse</th>
-                  <th>Product</th>
-                  <th>Type</th>
-                  <th>Qty</th>
-                  <th>Unit Cost</th>
-                  <th>Value</th>
-                  <th>Reference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.items.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.warehouse_code}</td>
-                    <td>{m.product_sku}</td>
-                    <td className="text-xs">{m.movement_type}</td>
-                    <td className="font-mono text-xs">{m.quantity}</td>
-                    <td className="font-mono text-xs">{m.currency} {m.unit_cost}</td>
-                    <td className="font-mono text-xs">{m.currency} {m.total_value}</td>
-                    <td className="font-mono text-xs">{m.source_reference ?? "—"}</td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader">Type</th>
+                    <th role="columnheader" className="sp-num-cell">Qty</th>
+                    <th role="columnheader" className="sp-num-cell">Unit Cost</th>
+                    <th role="columnheader" className="sp-num-cell">Value</th>
+                    <th role="columnheader">Reference</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {movements.items.map((m) => (
+                    <tr role="row" key={m.id}>
+                      <td role="cell" className="sp-mono-code" data-label="Warehouse">{m.warehouse_code}</td>
+                      <td role="cell" className="sp-mono-code" data-label="Product">{m.product_sku}</td>
+                      <td role="cell" data-label="Type">{m.movement_type}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Qty">{m.quantity}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Unit Cost">{m.currency} {m.unit_cost}</td>
+                      <td role="cell" className="sp-num-cell sp-doc-total" data-label="Value">{m.currency} {m.total_value}</td>
+                      <td role="cell" className="sp-mono-code sp-rec-ref" data-label="Reference">{m.source_reference ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               page={movements.page}
               pageSize={movements.page_size}

@@ -178,26 +178,36 @@ export function GoodsReceiptDialog({
         onClose={onClose}
         title={`Receive Goods — ${po.po_number}`}
         description={`Warehouse: ${po.warehouse.name} (${po.warehouse.code}) · Accepted quantities increase on-hand stock atomically.`}
-        size="lg"
+        size="xl"
+        footer={
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={isPosting}>
+              Cancel
+            </Button>
+            <Button onClick={validateBeforeConfirm} isLoading={isPosting}>
+              Review & Post Receipt
+            </Button>
+          </>
+        }
       >
         <div className="sp-inventory-stack">
           {error && <Alert variant="danger">{error}</Alert>}
 
-          <div style={{ overflowX: "auto" }}>
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th className="sp-num-cell">Ordered</th>
-                  <th className="sp-num-cell">Prev Acc.</th>
-                  <th className="sp-num-cell">Prev Rej.</th>
-                  <th className="sp-num-cell">Remaining</th>
-                  <th style={{ width: 105 }}>Accept Now</th>
-                  <th style={{ width: 105 }}>Reject Now</th>
-                  <th style={{ minWidth: 160 }}>Rejection Reason</th>
+          <div className="sp-table-wrap sp-lines-panel">
+            <table className="sp-table sp-ruled-list sp-receipt-lines" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Product</th>
+                  <th role="columnheader" className="sp-num-cell sp-rule-left">Ordered</th>
+                  <th role="columnheader" className="sp-num-cell">Prev Acc.</th>
+                  <th role="columnheader" className="sp-num-cell">Prev Rej.</th>
+                  <th role="columnheader" className="sp-num-cell">Remaining</th>
+                  <th role="columnheader" className="sp-receipt-qty sp-rule-left">Accept Now</th>
+                  <th role="columnheader" className="sp-receipt-qty">Reject Now</th>
+                  <th role="columnheader" className="sp-receipt-reason">Rejection Reason</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {po.lines.map((ln) => {
                   const dl = draftLines.find((d) => d.po_line_id === ln.id);
                   if (!dl) return null;
@@ -205,20 +215,20 @@ export function GoodsReceiptDialog({
                     Number(dl.accepted_qty || 0) + Number(dl.rejected_qty || 0) >
                     Number(ln.remaining_qty);
                   return (
-                    <tr key={ln.id}>
-                      <td>
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-product">
                         <strong>{ln.product.name}</strong>
-                        <div className="sp-muted sp-mono-code">
-                          {ln.product.sku} · {ln.uom}
+                        <div>
+                          <span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}
                         </div>
                       </td>
-                      <td className="sp-num-cell">{formatQty(ln.ordered_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.received_accepted_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.received_rejected_qty)}</td>
-                      <td className="sp-num-cell" style={exceeds ? { color: "var(--color-danger)" } : undefined}>
+                      <td role="cell" className="sp-num-cell sp-line-ordered sp-rule-left" data-label="Ordered">{formatQty(ln.ordered_qty)}</td>
+                      <td role="cell" className="sp-num-cell" data-label="Prev Acc.">{formatQty(ln.received_accepted_qty)}</td>
+                      <td role="cell" className="sp-num-cell sp-line-rejected" data-label="Prev Rej.">{formatQty(ln.received_rejected_qty)}</td>
+                      <td role="cell" className={`sp-num-cell sp-line-remaining ${exceeds ? "sp-qty-neg" : ""}`.trim()} data-label="Remaining">
                         {formatQty(ln.remaining_qty)}
                       </td>
-                      <td>
+                      <td role="cell" className="sp-receipt-accept sp-rule-left" data-label="Accept Now">
                         <Input
                           type="number"
                           min="0"
@@ -227,7 +237,7 @@ export function GoodsReceiptDialog({
                           onChange={(e) => updateDraft(ln.id, { accepted_qty: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td role="cell" className="sp-receipt-reject" data-label="Reject Now">
                         <Input
                           type="number"
                           min="0"
@@ -236,7 +246,7 @@ export function GoodsReceiptDialog({
                           onChange={(e) => updateDraft(ln.id, { rejected_qty: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td role="cell" className="sp-receipt-reason" data-label="Rejection Reason">
                         <Input
                           placeholder={Number(dl.rejected_qty) > 0 ? "Required..." : "Optional"}
                           value={dl.rejection_reason}
@@ -253,7 +263,7 @@ export function GoodsReceiptDialog({
           {hasOverReceive && canOverrideOverReceive && (
             <Alert variant="warning">
               <div className="sp-inventory-stack">
-                <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", cursor: "pointer" }}>
+                <label className="sp-receipt-override">
                   <input
                     type="checkbox"
                     checked={overrideChecked}
@@ -281,37 +291,30 @@ export function GoodsReceiptDialog({
             </Alert>
           )}
 
-          <FormField label="Receipt Notes">
-            <Textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Delivery challan reference, inspection remarks..."
-            />
-          </FormField>
+          <div className="sp-receipt-under">
+            <FormField label="Receipt Notes">
+              <Textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Delivery challan reference, inspection remarks..."
+              />
+            </FormField>
 
-          <div className="sp-preview-box">
-            <div className="sp-preview-row">
-              <span>Lines to Post</span>
-              <strong>{activeEntries.length}</strong>
-            </div>
-            <div className="sp-preview-row">
-              <span>Total Accepted (adds to On-Hand)</span>
-              <strong className="sp-qty-pos">{totalAccepted}</strong>
-            </div>
-            <div className="sp-preview-row">
-              <span>Total Rejected (does NOT add to On-Hand)</span>
-              <strong className="sp-qty-neg">{totalRejected}</strong>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
-            <Button variant="secondary" onClick={onClose} disabled={isPosting}>
-              Cancel
-            </Button>
-            <Button onClick={validateBeforeConfirm} isLoading={isPosting}>
-              Review & Post Receipt
-            </Button>
+            <dl className="sp-doc-totals">
+              <div>
+                <dt>Lines to Post</dt>
+                <dd>{activeEntries.length}</dd>
+              </div>
+              <div>
+                <dt>Total Accepted (adds to On-Hand)</dt>
+                <dd className="sp-qty-pos">{totalAccepted}</dd>
+              </div>
+              <div>
+                <dt>Total Rejected (does NOT add to On-Hand)</dt>
+                <dd className="sp-qty-neg">{totalRejected}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </Dialog>

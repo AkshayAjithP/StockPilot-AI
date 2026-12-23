@@ -19,7 +19,7 @@ export function TopNav({ currentTitle, onToggleSidebar }: TopNavProps) {
           onClick={onToggleSidebar}
           aria-label="Toggle sidebar navigation"
         >
-          <Menu size={20} />
+          <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         <nav className="sp-breadcrumb" aria-label="Breadcrumb">
@@ -29,9 +29,10 @@ export function TopNav({ currentTitle, onToggleSidebar }: TopNavProps) {
         </nav>
       </div>
 
+      <GlobalWarehouseSwitcher />
+
       <div className="sp-topnav-right">
         <GlobalSearchModal />
-        <GlobalWarehouseSwitcher />
         <NotificationBell />
         <UserMenu />
       </div>

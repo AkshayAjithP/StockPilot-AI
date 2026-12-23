@@ -15,8 +15,8 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   Dialog,
+  EmailText,
   EmptyState,
   FilterBar,
   FormField,
@@ -248,32 +248,32 @@ export function CustomerManagementPage() {
         </Alert>
       )}
 
-      <FilterBar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search name, code, email, or phone..."
-      >
-        {isSuperAdmin && (
-          <Select value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)}>
-            <option value="">All companies</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.code})
-              </option>
-            ))}
-          </Select>
-        )}
-        <Select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
+      <Card padding="none" className="sp-list-panel">
+        <FilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search name, code, email, or phone..."
         >
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </Select>
-      </FilterBar>
+          {isSuperAdmin && (
+            <Select value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)}>
+              <option value="">All companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </Select>
+          )}
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </Select>
+        </FilterBar>
 
-      <Card>
         {isLoading ? (
           <TableSkeleton rows={5} columns={7} />
         ) : customers.length === 0 ? (
@@ -290,58 +290,60 @@ export function CustomerManagementPage() {
           />
         ) : (
           <>
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Contact</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Status</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((c) => (
-                <tr key={c.id}>
-                  <td><strong className="sp-mono-code">{c.code}</strong></td>
-                  <td>{c.name}</td>
-                  <td>{c.contact_person ?? "—"}</td>
-                  <td>{c.email ?? "—"}</td>
-                  <td>{c.phone ?? "—"}</td>
-                  <td>
-                    <StatusBadge variant={c.is_active ? "success" : "neutral"} dot>
-                      {c.is_active ? "Active" : "Inactive"}
-                    </StatusBadge>
-                  </td>
-                  <td>
-                    <div style={{ display: "flex", gap: "var(--space-1)", justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                      <Button variant="ghost" size="sm" onClick={() => setViewing(c)}>
-                        <Eye size={14} /> View
-                      </Button>
-                      {canWrite && (
-                        <>
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
-                            <Edit3 size={14} /> Edit
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            isLoading={togglingId === c.id}
-                            disabled={togglingId !== null && togglingId !== c.id}
-                            onClick={() => toggleStatus(c)}
-                          >
-                            <Power size={14} /> {c.is_active ? "Deactivate" : "Activate"}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </td>
+          <div className="sp-table-wrap">
+            <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Code</th>
+                  <th role="columnheader">Name</th>
+                  <th role="columnheader">Contact</th>
+                  <th role="columnheader">Email</th>
+                  <th role="columnheader">Phone</th>
+                  <th role="columnheader">Status</th>
+                  <th role="columnheader">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </DataTable>
+              </thead>
+              <tbody role="rowgroup">
+                {customers.map((c) => (
+                  <tr role="row" key={c.id}>
+                    <td role="cell" className="sp-rec-code" data-label="Code"><strong className="sp-mono-code">{c.code}</strong></td>
+                    <td role="cell" className="sp-rec-lead"><strong>{c.name}</strong></td>
+                    <td role="cell" data-label="Contact">{c.contact_person ?? "—"}</td>
+                    <td role="cell" className="sp-rec-email is-wide" data-label="Email">{c.email ? <EmailText email={c.email} /> : "—"}</td>
+                    <td role="cell" className="sp-rec-phone" data-label="Phone">{c.phone ?? "—"}</td>
+                    <td role="cell" className="sp-rec-mark">
+                      <StatusBadge variant={c.is_active ? "success" : "neutral"} dot>
+                        {c.is_active ? "Active" : "Inactive"}
+                      </StatusBadge>
+                    </td>
+                    <td role="cell" className="sp-doc-actions">
+                      <div>
+                        <Button variant="ghost" size="sm" onClick={() => setViewing(c)}>
+                          <Eye size={14} /> View
+                        </Button>
+                        {canWrite && (
+                          <>
+                            <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                              <Edit3 size={14} /> Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              isLoading={togglingId === c.id}
+                              disabled={togglingId !== null && togglingId !== c.id}
+                              onClick={() => toggleStatus(c)}
+                            >
+                              <Power size={14} /> {c.is_active ? "Deactivate" : "Activate"}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination
             page={page}
             pageSize={pageSize}
@@ -365,9 +367,10 @@ export function CustomerManagementPage() {
         size="md"
         footer={
           <>
+            <Button variant="secondary" onClick={() => setViewing(null)}>Close</Button>
             {viewing && canWrite && (
               <Button
-                variant="secondary"
+                variant="primary"
                 onClick={() => {
                   const target = viewing;
                   setViewing(null);
@@ -377,44 +380,36 @@ export function CustomerManagementPage() {
                 <Edit3 size={14} /> Edit Customer
               </Button>
             )}
-            <Button onClick={() => setViewing(null)}>Close</Button>
           </>
         }
       >
         {viewing && (
-          <div className="sp-inventory-stack">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="sp-muted">Status</span>
-              <StatusBadge variant={viewing.is_active ? "success" : "neutral"} dot>
-                {viewing.is_active ? "Active" : "Inactive"}
-              </StatusBadge>
-            </div>
-            <div className="sp-po-summary-box">
-              <div className="sp-po-summary-row"><span>Code</span><strong className="sp-mono-code">{viewing.code}</strong></div>
-              <div className="sp-po-summary-row"><span>Contact Person</span><span>{viewing.contact_person ?? "—"}</span></div>
-              <div className="sp-po-summary-row"><span>Email</span><span>{viewing.email ?? "—"}</span></div>
-              <div className="sp-po-summary-row"><span>Phone</span><span>{viewing.phone ?? "—"}</span></div>
-              <div className="sp-po-summary-row"><span>Tax / GST Number</span><span>{viewing.tax_id ?? "—"}</span></div>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "var(--space-3)" }}>
-              <div>
-                <div className="sp-muted" style={{ fontSize: "var(--text-xs)", marginBottom: 4 }}>Billing Address</div>
-                <div>{viewing.billing_address ?? "—"}</div>
-              </div>
-              <div>
-                <div className="sp-muted" style={{ fontSize: "var(--text-xs)", marginBottom: 4 }}>Shipping Address</div>
-                <div>{viewing.shipping_address ?? "—"}</div>
+          <div className="sp-doc">
+            <div className="sp-doc-header">
+              <div className="sp-doc-bar">
+                <div className="sp-doc-facts">
+                  <span>Status</span>
+                  <StatusBadge variant={viewing.is_active ? "success" : "neutral"} dot>
+                    {viewing.is_active ? "Active" : "Inactive"}
+                  </StatusBadge>
+                </div>
               </div>
             </div>
-            {viewing.notes && (
-              <div>
-                <div className="sp-muted" style={{ fontSize: "var(--text-xs)", marginBottom: 4 }}>Notes</div>
-                <div>{viewing.notes}</div>
-              </div>
-            )}
-            <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>
+            <dl className="sp-doc-details">
+              <div><dt>Code</dt><dd className="sp-mono-code">{viewing.code}</dd></div>
+              <div><dt>Contact Person</dt><dd>{viewing.contact_person ?? "—"}</dd></div>
+              <div><dt>Email</dt><dd>{viewing.email ?? "—"}</dd></div>
+              <div><dt>Phone</dt><dd>{viewing.phone ?? "—"}</dd></div>
+              <div className="is-wide"><dt>Tax / GST Number</dt><dd>{viewing.tax_id ?? "—"}</dd></div>
+              <div><dt>Billing Address</dt><dd>{viewing.billing_address ?? "—"}</dd></div>
+              <div><dt>Shipping Address</dt><dd>{viewing.shipping_address ?? "—"}</dd></div>
+              {viewing.notes && (
+                <div className="is-wide"><dt>Notes</dt><dd>{viewing.notes}</dd></div>
+              )}
+            </dl>
+            <p className="sp-doc-note">
               Created: {new Date(viewing.created_at).toLocaleString()} · Updated: {new Date(viewing.updated_at).toLocaleString()}
-            </div>
+            </p>
           </div>
         )}
       </Dialog>
@@ -437,59 +432,70 @@ export function CustomerManagementPage() {
           </>
         }
       >
-        <form id="sp-customer-form" onSubmit={handleSave} className="sp-inventory-stack" noValidate>
+        <form id="sp-customer-form" onSubmit={handleSave} className="sp-form-stack" noValidate>
           {formError && <Alert variant="danger">{formError}</Alert>}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-3)" }}>
-            {isSuperAdmin && !editing && (
-              <FormField label="Company" required>
-                <Select value={formCompanyId} onChange={(e) => setFormCompanyId(e.target.value)} required>
-                  <option value="">Select company...</option>
-                  {companies.filter((c) => c.is_active).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.code})
-                    </option>
-                  ))}
-                </Select>
+          <div className="sp-form-section">
+            <h4 className="sp-form-section-title">Customer details</h4>
+            <div className="sp-form-grid">
+              {isSuperAdmin && !editing && (
+                <FormField label="Company" required>
+                  <Select value={formCompanyId} onChange={(e) => setFormCompanyId(e.target.value)} required>
+                    <option value="">Select company...</option>
+                    {companies.filter((c) => c.is_active).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
+              <FormField label="Customer Code" required>
+                <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CUST-001" required />
               </FormField>
-            )}
-            <FormField label="Customer Code" required>
-              <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CUST-001" required />
-            </FormField>
-            <FormField label="Customer Name" required>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Retail Pvt Ltd" required />
-            </FormField>
-            <FormField label="Contact Person">
-              <Input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} />
-            </FormField>
-            <FormField label="Email">
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@company.com" />
-            </FormField>
-            <FormField label="Phone">
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </FormField>
-            <FormField label="Tax / GST Number">
-              <Input value={taxId} onChange={(e) => setTaxId(e.target.value)} />
-            </FormField>
-            {!editing && (
-              <FormField label="Status">
-                <Select value={isActive ? "active" : "inactive"} onChange={(e) => setIsActive(e.target.value === "active")}>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </Select>
+              <FormField label="Customer Name" required>
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Retail Pvt Ltd" required />
               </FormField>
-            )}
+              <FormField label="Tax / GST Number">
+                <Input value={taxId} onChange={(e) => setTaxId(e.target.value)} />
+              </FormField>
+              {!editing && (
+                <FormField label="Status">
+                  <Select value={isActive ? "active" : "inactive"} onChange={(e) => setIsActive(e.target.value === "active")}>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </Select>
+                </FormField>
+              )}
+            </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-3)" }}>
-            <FormField label="Billing Address">
-              <Textarea rows={2} value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)} />
-            </FormField>
-            <FormField label="Shipping Address">
-              <Textarea rows={2} value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} />
-            </FormField>
+          <div className="sp-form-section">
+            <h4 className="sp-form-section-title">Contact details</h4>
+            <div className="sp-form-grid">
+              <FormField label="Contact Person">
+                <Input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} />
+              </FormField>
+              <FormField label="Email">
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@company.com" />
+              </FormField>
+              <FormField label="Phone">
+                <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </FormField>
+            </div>
           </div>
-          <FormField label="Notes">
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </FormField>
+          <div className="sp-form-section">
+            <h4 className="sp-form-section-title">Addresses and notes</h4>
+            <div className="sp-form-grid">
+              <FormField label="Billing Address">
+                <Textarea rows={2} value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)} />
+              </FormField>
+              <FormField label="Shipping Address">
+                <Textarea rows={2} value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} />
+              </FormField>
+              <FormField label="Notes">
+                <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </FormField>
+            </div>
+          </div>
         </form>
       </Dialog>
     </div>

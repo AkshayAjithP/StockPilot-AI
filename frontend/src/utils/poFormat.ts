@@ -2,14 +2,14 @@ import type { DiscountType, POStatus } from "../types/purchaseOrders";
 
 export const PO_STATUS_META: Record<
   POStatus,
-  { label: string; variant: "neutral" | "primary" | "success" | "warning" | "danger" }
+  { label: string; variant: "neutral" | "info" | "primary" | "success" | "warning" | "danger" }
 > = {
   DRAFT: { label: "Draft", variant: "neutral" },
-  SUBMITTED: { label: "Submitted", variant: "primary" },
-  APPROVED: { label: "Approved", variant: "warning" },
-  PARTIALLY_RECEIVED: { label: "Partially Received", variant: "primary" },
+  SUBMITTED: { label: "Submitted", variant: "info" },
+  APPROVED: { label: "Approved", variant: "primary" },
+  PARTIALLY_RECEIVED: { label: "Partially Received", variant: "warning" },
   FULLY_RECEIVED: { label: "Fully Received", variant: "success" },
-  CANCELLED: { label: "Cancelled", variant: "danger" },
+  CANCELLED: { label: "Cancelled", variant: "neutral" },
 };
 
 export function formatMoney(amount: string | number | null | undefined, currency = "INR"): string {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarClock, Download, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../api/client";
-import { Alert, Button, Card, DataTable, Input, Select, StatusBadge } from "../ui";
+import { Alert, Button, Card, CardHeader, Input, Select, StatusBadge } from "../ui";
 
 const EXPORT_OPTIONS = [
   { id: "inventory-balances", label: "Stock Balances" },
@@ -151,34 +151,36 @@ export function AdvancedReportsPanel() {
   }
 
   return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Excel (.xlsx) Exports, Schedules &amp; FX</h3>
-          <p className="text-xs text-slate-500">
-            Download formatted Excel workbooks, manage scheduled report runs, or convert historical values using auditable FX rates.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select aria-label="XLSX report type" value={exportType} onChange={(e) => setExportType(e.target.value)}>
-            {EXPORT_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>{o.label}</option>
-            ))}
-          </Select>
-          <a
-            href={`/api/v1/reports/export/${exportType}.xlsx`}
-            download={`${exportType}.xlsx`}
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50"
-          >
-            <Download size={14} /> Export XLSX
-          </a>
-        </div>
-      </div>
+    <Card padding="none" className="sp-list-panel">
+      <CardHeader
+        title="Excel (.xlsx) Exports, Schedules & FX"
+        description="Download formatted Excel workbooks, manage scheduled report runs, or convert historical values using auditable FX rates."
+        action={
+          <div className="sp-report-tools">
+            <Select aria-label="XLSX report type" value={exportType} onChange={(e) => setExportType(e.target.value)}>
+              {EXPORT_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>{o.label}</option>
+              ))}
+            </Select>
+            <a
+              href={`/api/v1/reports/export/${exportType}.xlsx`}
+              download={`${exportType}.xlsx`}
+              className="sp-btn sp-btn-secondary"
+            >
+              <Download size={14} /> Export XLSX
+            </a>
+          </div>
+        }
+      />
 
-      {err ? <Alert variant="danger">{err}</Alert> : null}
-      {msg ? <Alert variant="success">{msg}</Alert> : null}
+      {err || msg ? (
+        <div className="sp-list-note sp-inventory-stack">
+          {err ? <Alert variant="danger">{err}</Alert> : null}
+          {msg ? <Alert variant="success">{msg}</Alert> : null}
+        </div>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+      <div className="sp-report-tools sp-report-row">
         <Input
           placeholder="New schedule name..."
           value={newName}
@@ -194,65 +196,67 @@ export function AdvancedReportsPanel() {
           value={newTz}
           onChange={(e) => setNewTz(e.target.value)}
           placeholder="UTC"
-          style={{ width: 130 }}
+          className="is-short"
         />
-        <Button size="sm" onClick={handleCreateSchedule} disabled={!newName.trim()}>
+        <Button onClick={handleCreateSchedule} disabled={!newName.trim()}>
           <CalendarClock size={14} /> Add Schedule
         </Button>
-        <Button size="sm" variant="secondary" onClick={loadSchedules}>
+        <Button variant="secondary" onClick={loadSchedules}>
           <RefreshCw size={14} /> {loaded ? "Refresh" : "Load Schedules"}
         </Button>
       </div>
 
       {schedules.length > 0 ? (
-        <DataTable>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Report</th>
-              <th>Frequency</th>
-              <th>Timezone</th>
-              <th>Status</th>
-              <th style={{ textAlign: "right" }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {schedules.map((s) => (
-              <tr key={s.id}>
-                <td className="text-sm font-medium">{s.name}</td>
-                <td className="text-xs">{s.report_type}</td>
-                <td className="text-xs">{s.frequency}</td>
-                <td className="text-xs font-mono">{s.timezone}</td>
-                <td><StatusBadge variant={s.is_active ? "success" : "neutral"}>{s.is_active ? "Active" : "Paused"}</StatusBadge></td>
-                <td style={{ textAlign: "right" }}>
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="sm" variant="secondary" onClick={() => handleRunNow(s.id)}>
-                      <Play size={12} /> Run
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => handleToggleActive(s)}>
-                      <Pause size={12} /> {s.is_active ? "Pause" : "Resume"}
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => handleDelete(s.id)} aria-label={`Delete ${s.name}`}>
-                      <Trash2 size={12} />
-                    </Button>
-                  </div>
-                </td>
+        <div className="sp-table-wrap">
+          <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Name</th>
+                <th role="columnheader">Report</th>
+                <th role="columnheader">Frequency</th>
+                <th role="columnheader">Timezone</th>
+                <th role="columnheader">Status</th>
+                <th role="columnheader">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </DataTable>
+            </thead>
+            <tbody role="rowgroup">
+              {schedules.map((s) => (
+                <tr role="row" key={s.id}>
+                  <td role="cell" className="sp-rec-lead"><strong>{s.name}</strong></td>
+                  <td role="cell" data-label="Report">{s.report_type}</td>
+                  <td role="cell" data-label="Frequency">{s.frequency}</td>
+                  <td role="cell" data-label="Timezone">{s.timezone}</td>
+                  <td role="cell" className="sp-rec-mark"><StatusBadge variant={s.is_active ? "success" : "neutral"}>{s.is_active ? "Active" : "Paused"}</StatusBadge></td>
+                  <td role="cell" className="sp-doc-actions">
+                    <div>
+                      <Button size="sm" variant="ghost" onClick={() => handleRunNow(s.id)}>
+                        <Play size={12} /> Run
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleToggleActive(s)}>
+                        <Pause size={12} /> {s.is_active ? "Pause" : "Resume"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleDelete(s.id)} aria-label={`Delete ${s.name}`}>
+                        <Trash2 size={12} />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-        <span className="text-xs font-semibold text-slate-700 mr-1">Historical FX:</span>
-        <Input value={fxAmount} onChange={(e) => setFxAmount(e.target.value)} style={{ width: 90 }} aria-label="FX amount" />
-        <Input value={fxFrom} onChange={(e) => setFxFrom(e.target.value)} style={{ width: 70 }} aria-label="From currency" />
-        <span className="text-xs text-slate-400">→</span>
-        <Input value={fxTo} onChange={(e) => setFxTo(e.target.value)} style={{ width: 70 }} aria-label="To currency" />
-        <Input type="date" value={fxDate} onChange={(e) => setFxDate(e.target.value)} style={{ width: 145 }} aria-label="As of date" />
-        <Button size="sm" variant="secondary" onClick={handleConvertFx}>Convert</Button>
+      <div className="sp-report-tools sp-report-row">
+        <span className="sp-label">Historical FX:</span>
+        <Input value={fxAmount} onChange={(e) => setFxAmount(e.target.value)} className="is-short" aria-label="FX amount" />
+        <Input value={fxFrom} onChange={(e) => setFxFrom(e.target.value)} className="is-code" aria-label="From currency" />
+        <span className="sp-doc-meta">→</span>
+        <Input value={fxTo} onChange={(e) => setFxTo(e.target.value)} className="is-code" aria-label="To currency" />
+        <Input type="date" value={fxDate} onChange={(e) => setFxDate(e.target.value)} className="is-date" aria-label="As of date" />
+        <Button variant="secondary" onClick={handleConvertFx}>Convert</Button>
         {fxResult ? (
-          <span className="text-xs font-mono text-slate-800 ml-2">
+          <span className="sp-report-result">
             {fxResult.target_currency} {fxResult.converted_amount} (rate {fxResult.rate}, {fxResult.effective_date}, {fxResult.source})
           </span>
         ) : null}

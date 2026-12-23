@@ -132,7 +132,7 @@ export function TransferEditorDialog({
         </>
       }
     >
-      <form id="sp-tr-editor-form" onSubmit={handleSubmit} className="sp-inventory-stack">
+      <form id="sp-tr-editor-form" onSubmit={handleSubmit} className="sp-inventory-stack sp-po-editor sp-tr-editor">
         {error && <Alert variant="danger">{error}</Alert>}
         <div className="sp-po-header-grid">
           {isSuperAdmin && !editing && (
@@ -166,26 +166,26 @@ export function TransferEditorDialog({
             <Button type="button" variant="secondary" size="sm" onClick={() => setLines((p) => [...p, emptyLine()])}><Plus size={14} /> Add Line</Button>
           </div>
           <div className="sp-po-lines-scroll">
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th style={{ minWidth: 260 }}>Product</th>
-                  <th style={{ width: 130 }}>UOM</th>
-                  <th style={{ width: 130 }}>Requested Qty</th>
-                  <th>Remarks</th>
-                  <th style={{ width: 48 }} />
+            <table className="sp-table sp-ruled-list sp-tr-lines" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" className="sp-tr-product">Product</th>
+                  <th role="columnheader" className="sp-tr-uom">UOM</th>
+                  <th role="columnheader" className="sp-tr-qty">Requested Qty</th>
+                  <th role="columnheader">Remarks</th>
+                  <th role="columnheader" className="sp-tr-remove" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {lines.map((ln) => (
-                  <tr key={ln.key}>
-                    <td>
+                  <tr role="row" key={ln.key}>
+                    <td role="cell" className="sp-tr-product" data-label="Product">
                       <SearchableSelect options={activeProducts.map((p) => ({ value: p.id, label: p.name, sublabel: `${p.sku} · ${p.unit_of_measure}` }))} value={ln.product_id} onChange={(v) => updateLine(ln.key, { product_id: v })} placeholder="Select product..." />
                     </td>
-                    <td><span className="sp-muted">{productMap.get(ln.product_id)?.unit_of_measure ?? "—"}</span></td>
-                    <td><Input type="number" step="0.0001" min="0.0001" value={ln.requested_qty} onChange={(e) => updateLine(ln.key, { requested_qty: e.target.value })} /></td>
-                    <td><Input placeholder="Optional..." value={ln.remarks} onChange={(e) => updateLine(ln.key, { remarks: e.target.value })} /></td>
-                    <td>
+                    <td role="cell" className="sp-tr-uom" data-label="UOM"><span className="sp-muted">{productMap.get(ln.product_id)?.unit_of_measure ?? "—"}</span></td>
+                    <td role="cell" className="sp-tr-qty" data-label="Requested Qty"><Input type="number" step="0.0001" min="0.0001" value={ln.requested_qty} onChange={(e) => updateLine(ln.key, { requested_qty: e.target.value })} /></td>
+                    <td role="cell" className="sp-tr-remarks" data-label="Remarks"><Input placeholder="Optional..." value={ln.remarks} onChange={(e) => updateLine(ln.key, { remarks: e.target.value })} /></td>
+                    <td role="cell" className="sp-tr-remove">
                       {lines.length > 1 && (
                         <Button type="button" variant="ghost" size="sm" aria-label="Remove line" onClick={() => setLines((p) => p.filter((x) => x.key !== ln.key))}><Trash2 size={14} /></Button>
                       )}

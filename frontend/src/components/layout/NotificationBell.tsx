@@ -79,17 +79,17 @@ export function NotificationBell() {
   }
 
   return (
-    <div className="relative">
+    <div className="sp-notify">
       <button
         type="button"
-        className="sp-icon-btn relative"
+        className="sp-icon-btn"
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <Bell size={18} />
+        <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
         {unreadCount > 0 ? (
           <span
-            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center"
+            className="sp-notify-count"
             data-testid="unread-badge"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
@@ -99,48 +99,48 @@ export function NotificationBell() {
 
       {open ? (
         <div
-          className="sp-notifications absolute right-0 mt-2 w-80 max-w-[90vw] rounded-lg border border-slate-200 bg-white shadow-lg z-50 overflow-hidden"
+          className="sp-notifications"
           role="dialog"
           aria-label="Notification center"
         >
-          <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100">
-            <span className="text-sm font-semibold text-slate-800">Notifications</span>
+          <div className="sp-notifications-head">
+            <span className="sp-notifications-title">Notifications</span>
             {unreadCount > 0 ? (
               <button
                 type="button"
-                className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
+                className="sp-popover-action"
                 onClick={handleMarkAll}
               >
-                <CheckCheck size={13} />
+                <CheckCheck size={16} strokeWidth={1.75} aria-hidden="true" />
                 Mark all read
               </button>
             ) : null}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+          <div className="sp-notifications-list">
             {loading ? (
-              <div className="p-4 text-xs text-slate-500 text-center">Loading notifications…</div>
+              <div className="sp-popover-note">Loading notifications…</div>
             ) : items.length === 0 ? (
-              <div className="p-4 text-xs text-slate-500 text-center">No operational notifications</div>
+              <div className="sp-popover-note">No operational notifications</div>
             ) : (
               items.map((n) => (
                 <div
                   key={n.id}
-                  className={`p-3 text-xs ${n.is_read ? "bg-white text-slate-600" : "bg-blue-50/50 text-slate-900"}`}
+                  className={`sp-notification ${n.is_read ? "" : "is-unread"}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-semibold">{n.title}</span>
+                  <div className="sp-notification-head">
+                    <span className="sp-notification-title">{n.title}</span>
                     {!n.is_read ? (
                       <button
                         type="button"
-                        className="text-[11px] text-blue-600 hover:underline shrink-0"
+                        className="sp-popover-action"
                         onClick={() => handleMarkRead(n.id)}
                       >
                         Mark read
                       </button>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-600">{n.message}</p>
+                  <p className="sp-notification-text">{n.message}</p>
                 </div>
               ))
             )}

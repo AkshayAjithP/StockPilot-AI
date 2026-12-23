@@ -23,9 +23,9 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   EmptyState,
   FilterBar,
+  FulfilmentMeter,
   PageHeader,
   Pagination,
   Select,
@@ -190,6 +190,7 @@ export function SalesOrderManagementPage() {
       {error && <Alert variant="danger" onDismiss={() => setError(null)}>{error}</Alert>}
 
       <Tabs
+        className="sp-tabs-joined"
         activeId={activeTab}
         onChange={setActiveTab}
         items={[
@@ -200,7 +201,7 @@ export function SalesOrderManagementPage() {
       />
 
       {activeTab === "orders" && (
-        <>
+        <Card padding="none" className="sp-list-panel">
           <FilterBar
             searchValue={search}
             onSearchChange={(v) => { setSearch(v); setPage(1); }}
@@ -228,47 +229,50 @@ export function SalesOrderManagementPage() {
             </Select>
           </FilterBar>
 
-          <Card>
-            {isLoading ? (
-              <TableSkeleton rows={6} columns={8} />
-            ) : ordersData && ordersData.items.length === 0 ? (
-              <EmptyState
-                title="No sales orders found"
-                description="Create your first draft sales order or adjust your filters."
-                action={canCreateOrSubmit ? <Button onClick={() => { setEditingSO(null); setEditorOpen(true); }}><Plus size={16} /> New Sales Order</Button> : undefined}
-              />
-            ) : (
-              <>
-                <DataTable>
-                  <thead>
-                    <tr>
-                      <th>SO #</th>
-                      <th>Customer</th>
-                      <th>Warehouse</th>
-                      <th>Order Date</th>
-                      <th>Status</th>
-                      <th className="sp-num-cell">Fulfilled / Ordered</th>
-                      <th className="sp-num-cell">Reserved</th>
-                      <th className="sp-num-cell">Total</th>
-                      <th style={{ textAlign: "right" }}>Actions</th>
+          {isLoading ? (
+            <TableSkeleton rows={6} columns={8} />
+          ) : ordersData && ordersData.items.length === 0 ? (
+            <EmptyState
+              title="No sales orders found"
+              description="Create your first draft sales order or adjust your filters."
+              action={canCreateOrSubmit ? <Button onClick={() => { setEditingSO(null); setEditorOpen(true); }}><Plus size={16} /> New Sales Order</Button> : undefined}
+            />
+          ) : (
+            <>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-doc-table sp-so-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" className="sp-rule-right">SO #</th>
+                      <th role="columnheader">Customer</th>
+                      <th role="columnheader">Warehouse</th>
+                      <th role="columnheader">Order Date</th>
+                      <th role="columnheader">Status</th>
+                      <th role="columnheader" className="sp-num-cell sp-rule-left">Fulfilled / Ordered</th>
+                      <th role="columnheader" className="sp-num-cell">Reserved</th>
+                      <th role="columnheader" className="sp-num-cell">Total</th>
+                      <th role="columnheader">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {(ordersData?.items ?? []).map((r) => (
-                      <tr key={r.id}>
-                        <td><strong className="sp-mono-code">{r.so_number}</strong></td>
-                        <td>
+                      <tr role="row" key={r.id}>
+                        <td role="cell" className="sp-doc-number sp-rule-right"><strong className="sp-mono-code">{r.so_number}</strong></td>
+                        <td role="cell" className="sp-doc-party">
                           <div>{r.customer.name}</div>
-                          <div className="sp-muted" style={{ fontSize: "var(--text-xs)" }}>{r.customer.code}</div>
+                          <div className="sp-doc-party-code">{r.customer.code}</div>
                         </td>
-                        <td>{r.warehouse.name} ({r.warehouse.code})</td>
-                        <td>{r.order_date}</td>
-                        <td><StatusBadge variant={SO_STATUS_META[r.status].variant} dot>{SO_STATUS_META[r.status].label}</StatusBadge></td>
-                        <td className="sp-num-cell">{formatQty(r.total_fulfilled_qty)} / {formatQty(r.total_ordered_qty)}</td>
-                        <td className="sp-num-cell">{formatQty(r.total_reserved_qty)}</td>
-                        <td className="sp-num-cell">{formatMoney(r.grand_total, r.currency_code)}</td>
-                        <td>
-                          <div style={{ display: "flex", gap: "var(--space-1)", justifyContent: "flex-end" }}>
+                        <td role="cell" className="sp-doc-site">{r.warehouse.name} <span>({r.warehouse.code})</span></td>
+                        <td role="cell" className="sp-doc-date" data-label="Order Date">{r.order_date}</td>
+                        <td role="cell" className="sp-doc-status"><StatusBadge variant={SO_STATUS_META[r.status].variant} dot>{SO_STATUS_META[r.status].label}</StatusBadge></td>
+                        <td role="cell" className="sp-num-cell sp-doc-qty sp-rule-left" data-label="Fulfilled / Ordered">
+                          {formatQty(r.total_fulfilled_qty)} / {formatQty(r.total_ordered_qty)}
+                          <FulfilmentMeter value={r.total_fulfilled_qty} total={r.total_ordered_qty} />
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-doc-due" data-label="Reserved">{formatQty(r.total_reserved_qty)}</td>
+                        <td role="cell" className="sp-num-cell sp-doc-total" data-label="Total">{formatMoney(r.grand_total, r.currency_code)}</td>
+                        <td role="cell" className="sp-doc-actions">
+                          <div>
                             <Button variant="ghost" size="sm" onClick={() => openDetail(r.id)}><Eye size={14} /> View</Button>
                             {canFulfil && (r.status === "APPROVED" || r.status === "PARTIALLY_FULFILLED") && (
                               <Button variant="secondary" size="sm" onClick={() => openIssue(r.id)}><PackageMinus size={14} /> Issue</Button>
@@ -278,40 +282,50 @@ export function SalesOrderManagementPage() {
                       </tr>
                     ))}
                   </tbody>
-                </DataTable>
-                {ordersData && <Pagination page={ordersData.page} pageSize={ordersData.page_size} totalItems={ordersData.total} onPageChange={setPage} />}
-              </>
-            )}
-          </Card>
-        </>
+                </table>
+              </div>
+              {ordersData && <Pagination page={ordersData.page} pageSize={ordersData.page_size} totalItems={ordersData.total} onPageChange={setPage} />}
+            </>
+          )}
+        </Card>
       )}
 
       {activeTab === "issues" && (
-        <Card>
+        <Card padding="none" className="sp-list-panel">
           {isLoading ? (
             <TableSkeleton rows={5} columns={6} />
           ) : giData && giData.items.length === 0 ? (
             <EmptyState title="No Goods Issues posted" description="Approve a Sales Order and issue goods to see records here." />
           ) : (
             <>
-              <DataTable>
-                <thead>
-                  <tr><th>Issue #</th><th>SO #</th><th>Warehouse</th><th>Issue Date</th><th>Issued By</th><th className="sp-num-cell">Lines</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {(giData?.items ?? []).map((g) => (
-                    <tr key={g.id}>
-                      <td><strong className="sp-mono-code">{g.issue_number}</strong></td>
-                      <td><Button variant="ghost" size="sm" onClick={() => openDetail(g.sales_order_id)}>{g.so_number}</Button></td>
-                      <td>{g.warehouse.name} ({g.warehouse.code})</td>
-                      <td>{new Date(g.issue_date).toLocaleString()}</td>
-                      <td>{g.issued_by.full_name}</td>
-                      <td className="sp-num-cell">{g.lines.length}</td>
-                      <td><StatusBadge variant="success">{g.status}</StatusBadge></td>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-record-table sp-receipt-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">Issue #</th>
+                      <th role="columnheader">SO #</th>
+                      <th role="columnheader">Warehouse</th>
+                      <th role="columnheader">Issue Date</th>
+                      <th role="columnheader">Issued By</th>
+                      <th role="columnheader" className="sp-num-cell">Lines</th>
+                      <th role="columnheader">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </DataTable>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {(giData?.items ?? []).map((g) => (
+                      <tr role="row" key={g.id}>
+                        <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{g.issue_number}</strong></td>
+                        <td role="cell" data-label="SO #"><Button variant="ghost" size="sm" className="sp-mono-code sp-cell-link" onClick={() => openDetail(g.sales_order_id)}>{g.so_number}</Button></td>
+                        <td role="cell" className="sp-doc-site" data-label="Warehouse">{g.warehouse.name} <span>({g.warehouse.code})</span></td>
+                        <td role="cell" className="sp-doc-date" data-label="Issue Date">{new Date(g.issue_date).toLocaleString()}</td>
+                        <td role="cell" className="sp-rec-by" data-label="Issued By">{g.issued_by.full_name}</td>
+                        <td role="cell" className="sp-num-cell" data-label="Lines">{g.lines.length}</td>
+                        <td role="cell" className="sp-rec-mark"><StatusBadge variant="success">{g.status}</StatusBadge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {giData && <Pagination page={giData.page} pageSize={giData.page_size} totalItems={giData.total} onPageChange={setGiPage} />}
             </>
           )}

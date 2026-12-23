@@ -10,7 +10,7 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
+  CardHeader,
   Dialog,
   EmptyState,
   FilterBar,
@@ -62,22 +62,24 @@ export function DocumentReversalsTab({ warehouses }: DocumentReversalsTabProps) 
   }, [loadReversals]);
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">GRN &amp; GI Reversal History</h3>
-            <p className="text-xs text-slate-500">
-              Full immutable compensating reversals for posted Goods Receipts and Goods Issues. Original documents remain unchanged.
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={loadReversals} disabled={loading}>
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-            Refresh
-          </Button>
-        </div>
+    <div className="sp-inventory-stack">
+      <Card padding="none" className="sp-list-panel">
+        <CardHeader
+          title="GRN & GI Reversal History"
+          description="Full immutable compensating reversals for posted Goods Receipts and Goods Issues. Original documents remain unchanged."
+          action={
+            <Button variant="secondary" size="sm" onClick={loadReversals} disabled={loading}>
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              Refresh
+            </Button>
+          }
+        />
 
-        {error && <Alert variant="danger">{error}</Alert>}
+        {error && (
+          <div className="sp-list-note">
+            <Alert variant="danger">{error}</Alert>
+          </div>
+        )}
 
         <FilterBar>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -133,42 +135,46 @@ export function DocumentReversalsTab({ warehouses }: DocumentReversalsTabProps) 
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Reversal #</th>
-                  <th>Original Document</th>
-                  <th>Parent Order</th>
-                  <th>Warehouse</th>
-                  <th>Reversed By</th>
-                  <th className="text-right">Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="font-mono text-xs">{item.reversal_number}</td>
-                    <td>
-                      <div className="font-mono text-xs">{item.original_document_number}</div>
-                      <StatusBadge variant={item.document_type === "GOODS_RECEIPT" ? "warning" : "primary"}>
-                        {item.document_type === "GOODS_RECEIPT" ? "GRN" : "GI"}
-                      </StatusBadge>
-                    </td>
-                    <td className="font-mono text-xs">{item.parent_order_number}</td>
-                    <td>{item.warehouse.code}</td>
-                    <td>
-                      <div className="text-sm">{item.reversed_by.full_name}</div>
-                      <div className="text-xs text-slate-500">{new Date(item.reversed_at).toLocaleString()}</div>
-                    </td>
-                    <td className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>
-                        View
-                      </Button>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Reversal #</th>
+                    <th role="columnheader">Original Document</th>
+                    <th role="columnheader">Parent Order</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Reversed By</th>
+                    <th role="columnheader">Details</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {data.items.map((item) => (
+                    <tr role="row" key={item.id}>
+                      <td role="cell" className="sp-rec-lead sp-rec-long"><strong className="sp-mono-code">{item.reversal_number}</strong></td>
+                      <td role="cell" data-label="Original Document">
+                        <div className="sp-doc-facts">
+                          <span className="sp-mono-code">{item.original_document_number}</span>
+                          <StatusBadge variant={item.document_type === "GOODS_RECEIPT" ? "warning" : "primary"}>
+                            {item.document_type === "GOODS_RECEIPT" ? "GRN" : "GI"}
+                          </StatusBadge>
+                        </div>
+                      </td>
+                      <td role="cell" className="sp-mono-code" data-label="Parent Order">{item.parent_order_number}</td>
+                      <td role="cell" className="sp-mono-code" data-label="Warehouse">{item.warehouse.code}</td>
+                      <td role="cell" data-label="Reversed By">
+                        <div>{item.reversed_by.full_name}</div>
+                        <div className="sp-doc-meta">{new Date(item.reversed_at).toLocaleString()}</div>
+                      </td>
+                      <td role="cell" className="sp-doc-actions sp-rec-mark">
+                        <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>
+                          View
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={data.page}
@@ -185,40 +191,40 @@ export function DocumentReversalsTab({ warehouses }: DocumentReversalsTabProps) 
         onClose={() => setSelected(null)}
         title="Document Reversal Details"
         description={selected?.reversal_number}
-        size="lg"
+        size="xl"
       >
         {selected && (
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sp-doc">
+            <dl className="sp-doc-details">
               <div>
-                <div className="text-xs text-slate-500">Original Document</div>
-                <div className="font-mono">{selected.original_document_number}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-500">Parent Order</div>
-                <div className="font-mono">{selected.parent_order_number}</div>
+                <dt>Original Document</dt>
+                <dd className="sp-mono-code">{selected.original_document_number}</dd>
               </div>
               <div>
-                <div className="text-xs text-slate-500">Warehouse</div>
-                <div>{selected.warehouse.code} — {selected.warehouse.name}</div>
+                <dt>Parent Order</dt>
+                <dd className="sp-mono-code">{selected.parent_order_number}</dd>
               </div>
               <div>
-                <div className="text-xs text-slate-500">Reversed By</div>
-                <div>{selected.reversed_by.full_name} ({selected.reversed_by.email})</div>
+                <dt>Warehouse</dt>
+                <dd>{selected.warehouse.code} — {selected.warehouse.name}</dd>
               </div>
-              <div className="sm:col-span-2">
-                <div className="text-xs text-slate-500">Reason</div>
-                <div>{selected.reason}</div>
+              <div>
+                <dt>Reversed By</dt>
+                <dd>{selected.reversed_by.full_name} ({selected.reversed_by.email})</dd>
               </div>
-            </div>
+              <div className="is-wide">
+                <dt>Reason</dt>
+                <dd>{selected.reason}</dd>
+              </div>
+            </dl>
 
             {selected.line_summary_json.length > 0 && (
-              <div>
-                <div className="mb-1 text-xs font-medium text-slate-500">Compensating Ledger Lines</div>
-                <pre className="max-h-56 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-100">
+              <section>
+                <h4 className="sp-doc-heading">Compensating Ledger Lines</h4>
+                <pre className="sp-doc-raw">
                   {JSON.stringify(selected.line_summary_json, null, 2)}
                 </pre>
-              </div>
+              </section>
             )}
           </div>
         )}

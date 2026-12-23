@@ -26,10 +26,11 @@ import {
 } from "../components/charts/ReportCharts";
 import {
   Alert,
+  AmountsText,
   Button,
   Card,
   CardHeader,
-  DataTable,
+  DateTimeText,
   EmptyState,
   PageHeader,
   Pagination,
@@ -142,7 +143,7 @@ function fmtDateTime(val: string | null | undefined): string {
   });
 }
 
-function badgeVariantForStatus(status: string): "success" | "warning" | "danger" | "primary" | "neutral" {
+function badgeVariantForStatus(status: string): "success" | "warning" | "danger" | "info" | "primary" | "neutral" {
   switch (status) {
     case "IN_STOCK":
     case "FULLY_RECEIVED":
@@ -152,14 +153,15 @@ function badgeVariantForStatus(status: string): "success" | "warning" | "danger"
     case "LOW_STOCK":
     case "PARTIALLY_RECEIVED":
     case "PARTIALLY_FULFILLED":
-    case "SUBMITTED":
       return "warning";
     case "OUT_OF_STOCK":
-    case "CANCELLED":
       return "danger";
+    case "SUBMITTED":
+      return "info";
     case "APPROVED":
     case "DISPATCH":
       return "primary";
+    case "CANCELLED":
     default:
       return "neutral";
   }
@@ -627,12 +629,12 @@ export function ReportsPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Reports & Analytics"
         subtitle="Operational, inventory, purchasing, sales, transfer, and valuation reports generated from live transactional records."
         actions={
-          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+          <div className="sp-doc-buttons">
             <Button type="button" variant="secondary" onClick={() => void fetchActiveReport()} disabled={loading}>
               <RefreshCw size={14} />
               Refresh
@@ -648,6 +650,7 @@ export function ReportsPage() {
       />
 
       <Tabs<ReportCategory>
+        className="sp-tabs-joined"
         ariaLabel="Report categories"
         activeId={category}
         onChange={(next) => {
@@ -738,109 +741,121 @@ export function ReportsPage() {
 
       {/* ---------------- OPERATIONAL SUMMARY ---------------- */}
       {category === "overview" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "var(--space-4)" }}>
-            <StatCard label="Active Products" value={overview?.total_products ?? 0} icon={<Package size={16} />} isLoading={loading} />
-            <StatCard label="Active Warehouses" value={overview?.total_warehouses ?? 0} icon={<Warehouse size={16} />} isLoading={loading} />
-            <StatCard label="On-Hand Stock" value={fmtQty(overview?.total_on_hand_qty)} subtext={`Available: ${fmtQty(overview?.total_available_qty)}`} icon={<Boxes size={16} />} tone="primary" isLoading={loading} />
-            <StatCard label="Low / Out of Stock" value={`${overview?.low_stock_count ?? 0} / ${overview?.out_of_stock_count ?? 0}`} icon={<AlertTriangle size={16} />} tone={(overview?.low_stock_count || 0) + (overview?.out_of_stock_count || 0) > 0 ? "warning" : "success"} isLoading={loading} />
-            <StatCard label="Open Purchase Orders" value={overview?.open_purchase_orders ?? 0} icon={<ShoppingCart size={16} />} isLoading={loading} />
-            <StatCard label="Outstanding Sales Orders" value={overview?.outstanding_sales_orders ?? 0} icon={<ShoppingBag size={16} />} isLoading={loading} />
-            <StatCard label="Transfers in Transit" value={overview?.transfers_in_transit_count ?? 0} subtext={`Qty: ${fmtQty(overview?.transfers_in_transit_qty)}`} icon={<ArrowLeftRight size={16} />} isLoading={loading} />
-          </div>
+        <div className="sp-inventory-stack">
+          <Card padding="none" className="sp-list-panel">
+            <div className="sp-stat-grid is-strip">
+              <StatCard label="Active Products" value={overview?.total_products ?? 0} icon={<Package size={16} />} isLoading={loading} />
+              <StatCard label="Active Warehouses" value={overview?.total_warehouses ?? 0} icon={<Warehouse size={16} />} isLoading={loading} />
+              <StatCard className="is-wide" label="On-Hand Stock" value={fmtQty(overview?.total_on_hand_qty)} subtext={`Available: ${fmtQty(overview?.total_available_qty)}`} icon={<Boxes size={16} />} tone="primary" isLoading={loading} />
+              <StatCard label="Low / Out of Stock" value={`${overview?.low_stock_count ?? 0} / ${overview?.out_of_stock_count ?? 0}`} icon={<AlertTriangle size={16} />} tone={(overview?.low_stock_count || 0) + (overview?.out_of_stock_count || 0) > 0 ? "warning" : "success"} isLoading={loading} />
+              <StatCard label="Open Purchase Orders" value={overview?.open_purchase_orders ?? 0} icon={<ShoppingCart size={16} />} isLoading={loading} />
+              <StatCard label="Outstanding Sales Orders" value={overview?.outstanding_sales_orders ?? 0} icon={<ShoppingBag size={16} />} isLoading={loading} />
+              <StatCard label="Transfers in Transit" value={overview?.transfers_in_transit_count ?? 0} subtext={`Qty: ${fmtQty(overview?.transfers_in_transit_qty)}`} icon={<ArrowLeftRight size={16} />} isLoading={loading} />
+            </div>
+          </Card>
 
-          <div className="sp-charts">
-            <MovementTrendChart
-              title="Stock Movement Over Time"
-              subtitle="Incoming vs outgoing stock quantities from the immutable stock ledger."
-              data={overview?.stock_movements_over_time ?? []}
-            />
-            <HorizontalBarChart
-              title="Warehouse Stock Distribution"
-              subtitle="On-hand quantity across accessible warehouses."
-              items={(overview?.warehouse_distribution ?? []).map((w) => ({
-                label: w.warehouse_name,
-                sublabel: w.warehouse_code,
-                value: Number(w.on_hand_qty),
-                displayValue: fmtQty(w.on_hand_qty),
-              }))}
-            />
-            <ActivityBarChart
-              title="Purchase Activity Over Time"
-              subtitle="Ordered quantities from non-cancelled purchase orders."
-              data={overview?.purchase_activity_over_time ?? []}
-              color="var(--color-primary)"
-              metricLabel="Ordered Qty"
-            />
-            <ActivityBarChart
-              title="Sales Activity Over Time"
-              subtitle="Fulfilled quantities from active sales orders (excludes Draft & Cancelled)."
-              data={overview?.sales_activity_over_time ?? []}
-              color="var(--color-success)"
-              metricLabel="Fulfilled Qty"
-            />
-            <ActivityBarChart
-              title="Transfer Activity Over Time"
-              subtitle="Dispatched quantities across inter-warehouse transfers."
-              data={overview?.transfer_activity_over_time ?? []}
-              color="var(--color-warning)"
-              metricLabel="Dispatched Qty"
-            />
-            <HorizontalBarChart
-              title="Top Purchased Products"
-              subtitle="Ranked by accepted received quantity in selected period."
-              items={(overview?.top_purchased_products ?? []).map((p) => ({
-                label: p.product_name,
-                sublabel: p.sku,
-                value: Number(p.quantity),
-                displayValue: `${fmtQty(p.quantity)} ${p.unit_of_measure}`,
-              }))}
-              color="var(--color-primary)"
-            />
-            <HorizontalBarChart
-              title="Top Fulfilled Sales Products"
-              subtitle="Ranked by fulfilled (issued) quantity in selected period."
-              items={(overview?.top_fulfilled_sales_products ?? []).map((p) => ({
-                label: p.product_name,
-                sublabel: p.sku,
-                value: Number(p.quantity),
-                displayValue: `${fmtQty(p.quantity)} ${p.unit_of_measure}`,
-              }))}
-              color="var(--color-success)"
-            />
-          </div>
+          <Card padding="none" className="sp-report-charts">
+            <div className="sp-overview-charts">
+              <div className="sp-charts sp-charts-lead">
+                <MovementTrendChart
+                  title="Stock Movement Over Time"
+                  subtitle="Incoming vs outgoing stock quantities from the immutable stock ledger."
+                  data={overview?.stock_movements_over_time ?? []}
+                />
+                <HorizontalBarChart
+                  title="Warehouse Stock Distribution"
+                  subtitle="On-hand quantity across accessible warehouses."
+                  items={(overview?.warehouse_distribution ?? []).map((w) => ({
+                    label: w.warehouse_name,
+                    sublabel: w.warehouse_code,
+                    value: Number(w.on_hand_qty),
+                    displayValue: fmtQty(w.on_hand_qty),
+                  }))}
+                />
+              </div>
+              <div className="sp-charts is-thirds">
+                <ActivityBarChart
+                  title="Purchase Activity Over Time"
+                  subtitle="Ordered quantities from non-cancelled purchase orders."
+                  data={overview?.purchase_activity_over_time ?? []}
+                  color="var(--color-primary)"
+                  metricLabel="Ordered Qty"
+                />
+                <ActivityBarChart
+                  title="Sales Activity Over Time"
+                  subtitle="Fulfilled quantities from active sales orders (excludes Draft & Cancelled)."
+                  data={overview?.sales_activity_over_time ?? []}
+                  color="var(--color-primary)"
+                  metricLabel="Fulfilled Qty"
+                />
+                <ActivityBarChart
+                  title="Transfer Activity Over Time"
+                  subtitle="Dispatched quantities across inter-warehouse transfers."
+                  data={overview?.transfer_activity_over_time ?? []}
+                  color="var(--color-primary)"
+                  metricLabel="Dispatched Qty"
+                />
+              </div>
+              <div className="sp-charts">
+                <HorizontalBarChart
+                  title="Top Purchased Products"
+                  subtitle="Ranked by accepted received quantity in selected period."
+                  items={(overview?.top_purchased_products ?? []).map((p) => ({
+                    label: p.product_name,
+                    sublabel: p.sku,
+                    value: Number(p.quantity),
+                    displayValue: `${fmtQty(p.quantity)} ${p.unit_of_measure}`,
+                  }))}
+                  color="var(--color-primary)"
+                />
+                <HorizontalBarChart
+                  title="Top Fulfilled Sales Products"
+                  subtitle="Ranked by fulfilled (issued) quantity in selected period."
+                  items={(overview?.top_fulfilled_sales_products ?? []).map((p) => ({
+                    label: p.product_name,
+                    sublabel: p.sku,
+                    value: Number(p.quantity),
+                    displayValue: `${fmtQty(p.quantity)} ${p.unit_of_measure}`,
+                  }))}
+                  color="var(--color-primary)"
+                />
+              </div>
+            </div>
+          </Card>
 
-          <Card padding="none">
+          <Card padding="none" className="sp-list-panel">
             <CardHeader title="Low-Stock & Out-of-Stock Products" description="Items at or below their configured warehouse reorder threshold." />
             {loading ? (
               <TableSkeleton rows={4} columns={6} />
             ) : !overview || overview.low_stock_products.length === 0 ? (
               <EmptyState title="No low-stock alerts" description="All tracked warehouse balances are above their reorder thresholds." />
             ) : (
-              <DataTable>
-                <thead>
-                  <tr>
-                    <th>SKU</th>
-                    <th>Product</th>
-                    <th>Warehouse</th>
-                    <th style={{ textAlign: "right" }}>On Hand</th>
-                    <th style={{ textAlign: "right" }}>Threshold</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.low_stock_products.map((item) => (
-                    <tr key={`${item.warehouse_id}-${item.product_id}`}>
-                      <td>{item.sku}</td>
-                      <td>{item.product_name}</td>
-                      <td>{item.warehouse_name}</td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.on_hand_qty)}</td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.low_stock_threshold)}</td>
-                      <td><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">SKU</th>
+                      <th role="columnheader">Product</th>
+                      <th role="columnheader">Warehouse</th>
+                      <th role="columnheader" className="sp-num-cell">On Hand</th>
+                      <th role="columnheader" className="sp-num-cell">Threshold</th>
+                      <th role="columnheader">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </DataTable>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {overview.low_stock_products.map((item) => (
+                      <tr role="row" key={`${item.warehouse_id}-${item.product_id}`}>
+                        <td role="cell" className="sp-rec-code" data-label="SKU"><span className="sp-mono-code">{item.sku}</span></td>
+                        <td role="cell" className="sp-rec-lead"><strong>{item.product_name}</strong></td>
+                        <td role="cell" className="is-wide" data-label="Warehouse">{item.warehouse_name}</td>
+                        <td role="cell" className="sp-num-cell" data-label="On Hand">{fmtQty(item.on_hand_qty)}</td>
+                        <td role="cell" className="sp-num-cell" data-label="Threshold">{fmtQty(item.low_stock_threshold)}</td>
+                        <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </div>
@@ -848,8 +863,9 @@ export function ReportsPage() {
 
       {/* ---------------- INVENTORY REPORTS ---------------- */}
       {category === "inventory" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <div className="sp-inventory-stack">
           <Tabs<InventorySubTab>
+            className="sp-tabs-joined"
             ariaLabel="Inventory report views"
             activeId={invTab}
             onChange={(next) => {
@@ -866,16 +882,18 @@ export function ReportsPage() {
           />
 
           {invTab === "summary" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--space-4)" }}>
-                <StatCard label="Active Products" value={invSummary?.total_active_products ?? 0} isLoading={loading} />
-                <StatCard label="Warehouses" value={invSummary?.total_warehouses ?? 0} isLoading={loading} />
-                <StatCard label="Total On-Hand" value={fmtQty(invSummary?.total_on_hand_qty)} tone="primary" isLoading={loading} />
-                <StatCard label="Reserved" value={fmtQty(invSummary?.total_reserved_qty)} isLoading={loading} />
-                <StatCard label="Available" value={fmtQty(invSummary?.total_available_qty)} tone="success" isLoading={loading} />
-                <StatCard label="Incoming" value={fmtQty(invSummary?.total_incoming_qty)} isLoading={loading} />
-                <StatCard label="Low / Out of Stock" value={`${invSummary?.low_stock_count ?? 0} / ${invSummary?.out_of_stock_count ?? 0}`} tone="warning" isLoading={loading} />
-              </div>
+            <div className="sp-inventory-stack">
+              <Card padding="none" className="sp-list-panel">
+                <div className="sp-stat-grid is-strip">
+                  <StatCard label="Active Products" value={invSummary?.total_active_products ?? 0} isLoading={loading} />
+                  <StatCard label="Warehouses" value={invSummary?.total_warehouses ?? 0} isLoading={loading} />
+                  <StatCard className="is-wide" label="Total On-Hand" value={fmtQty(invSummary?.total_on_hand_qty)} tone="primary" isLoading={loading} />
+                  <StatCard label="Reserved" value={fmtQty(invSummary?.total_reserved_qty)} isLoading={loading} />
+                  <StatCard label="Available" value={fmtQty(invSummary?.total_available_qty)} tone="success" isLoading={loading} />
+                  <StatCard label="Incoming" value={fmtQty(invSummary?.total_incoming_qty)} isLoading={loading} />
+                  <StatCard label="Low / Out of Stock" value={`${invSummary?.low_stock_count ?? 0} / ${invSummary?.out_of_stock_count ?? 0}`} tone="warning" isLoading={loading} />
+                </div>
+              </Card>
 
               {invSummary && !invSummary.valuation_available && (
                 <Alert variant="info">
@@ -883,80 +901,84 @@ export function ReportsPage() {
                 </Alert>
               )}
 
-              <Card padding="none">
+              <Card padding="none" className="sp-list-panel">
                 <CardHeader title="Warehouse-Wise Breakdown" description="Distinct product counts and stock totals per warehouse." />
                 {loading ? (
                   <TableSkeleton rows={3} columns={7} />
                 ) : !invSummary?.warehouse_breakdown.length ? (
                   <EmptyState title="No warehouse stock records" description="Add opening stock or receive goods to see warehouse totals." />
                 ) : (
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Warehouse</th>
-                        <th style={{ textAlign: "right" }}>Products</th>
-                        <th style={{ textAlign: "right" }}>On Hand</th>
-                        <th style={{ textAlign: "right" }}>Reserved</th>
-                        <th style={{ textAlign: "right" }}>Available</th>
-                        <th style={{ textAlign: "right" }}>Incoming</th>
-                        <th style={{ textAlign: "right" }}>Low / Out</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {invSummary.warehouse_breakdown.map((w) => (
-                        <tr key={w.warehouse_id}>
-                          <td><strong>{w.warehouse_name}</strong> ({w.warehouse_code})</td>
-                          <td style={{ textAlign: "right" }}>{w.product_count}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.on_hand_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.reserved_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.available_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.incoming_qty)}</td>
-                          <td style={{ textAlign: "right" }}>{w.low_stock_count} / {w.out_of_stock_count}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader" className="sp-num-cell">Products</th>
+                          <th role="columnheader" className="sp-num-cell">On Hand</th>
+                          <th role="columnheader" className="sp-num-cell">Reserved</th>
+                          <th role="columnheader" className="sp-num-cell">Available</th>
+                          <th role="columnheader" className="sp-num-cell">Incoming</th>
+                          <th role="columnheader" className="sp-num-cell">Low / Out</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {invSummary.warehouse_breakdown.map((w) => (
+                          <tr role="row" key={w.warehouse_id}>
+                            <td role="cell" className="sp-rec-lead"><strong>{w.warehouse_name}</strong> <span className="sp-nowrap">({w.warehouse_code})</span></td>
+                            <td role="cell" className="sp-num-cell" data-label="Products">{w.product_count}</td>
+                            <td role="cell" className="sp-num-cell" data-label="On Hand">{fmtQty(w.on_hand_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Reserved">{fmtQty(w.reserved_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Available">{fmtQty(w.available_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Incoming">{fmtQty(w.incoming_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Low / Out">{w.low_stock_count} / {w.out_of_stock_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </Card>
 
-              <Card padding="none">
+              <Card padding="none" className="sp-list-panel">
                 <CardHeader title="Category-Wise Breakdown" description="Distinct products and quantities grouped by category." />
                 {loading ? (
                   <TableSkeleton rows={3} columns={6} />
                 ) : !invSummary?.category_breakdown.length ? (
                   <EmptyState title="No category stock records" description="No inventory balances match the selected filters." />
                 ) : (
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Category</th>
-                        <th style={{ textAlign: "right" }}>Products</th>
-                        <th style={{ textAlign: "right" }}>On Hand</th>
-                        <th style={{ textAlign: "right" }}>Reserved</th>
-                        <th style={{ textAlign: "right" }}>Available</th>
-                        <th style={{ textAlign: "right" }}>Incoming</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {invSummary.category_breakdown.map((c) => (
-                        <tr key={c.category_id}>
-                          <td><strong>{c.category_name}</strong> ({c.category_code})</td>
-                          <td style={{ textAlign: "right" }}>{c.product_count}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(c.on_hand_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(c.reserved_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(c.available_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(c.incoming_qty)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Category</th>
+                          <th role="columnheader" className="sp-num-cell">Products</th>
+                          <th role="columnheader" className="sp-num-cell">On Hand</th>
+                          <th role="columnheader" className="sp-num-cell">Reserved</th>
+                          <th role="columnheader" className="sp-num-cell">Available</th>
+                          <th role="columnheader" className="sp-num-cell">Incoming</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {invSummary.category_breakdown.map((c) => (
+                          <tr role="row" key={c.category_id}>
+                            <td role="cell" className="sp-rec-lead"><strong>{c.category_name}</strong> <span className="sp-nowrap">({c.category_code})</span></td>
+                            <td role="cell" className="sp-num-cell" data-label="Products">{c.product_count}</td>
+                            <td role="cell" className="sp-num-cell" data-label="On Hand">{fmtQty(c.on_hand_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Reserved">{fmtQty(c.reserved_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Available">{fmtQty(c.available_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Incoming">{fmtQty(c.incoming_qty)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </Card>
             </div>
           )}
 
           {invTab === "current-stock" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Current Stock Report" description="Real-time warehouse stock balances per SKU." />
               {loading ? (
                 <TableSkeleton rows={5} columns={9} />
@@ -964,36 +986,38 @@ export function ReportsPage() {
                 <EmptyState title="No stock records found" description="Adjust filters or record opening stock." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>SKU</th>
-                        <th>Product</th>
-                        <th>Category</th>
-                        <th>Warehouse</th>
-                        <th style={{ textAlign: "right" }}>On Hand</th>
-                        <th style={{ textAlign: "right" }}>Reserved</th>
-                        <th style={{ textAlign: "right" }}>Available</th>
-                        <th style={{ textAlign: "right" }}>Incoming</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {curStock.items.map((item) => (
-                        <tr key={`${item.warehouse_id}-${item.product_id}`}>
-                          <td>{item.sku}</td>
-                          <td>{item.product_name}</td>
-                          <td>{item.category_name}</td>
-                          <td>{item.warehouse_name}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.on_hand_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.reserved_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.available_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.incoming_qty)}</td>
-                          <td><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">SKU</th>
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader">Category</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader" className="sp-num-cell">On Hand</th>
+                          <th role="columnheader" className="sp-num-cell">Reserved</th>
+                          <th role="columnheader" className="sp-num-cell">Available</th>
+                          <th role="columnheader" className="sp-num-cell">Incoming</th>
+                          <th role="columnheader">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {curStock.items.map((item) => (
+                          <tr role="row" key={`${item.warehouse_id}-${item.product_id}`}>
+                            <td role="cell" className="sp-rec-code" data-label="SKU"><span className="sp-mono-code">{item.sku}</span></td>
+                            <td role="cell" className="sp-rec-lead"><strong>{item.product_name}</strong></td>
+                            <td role="cell" data-label="Category">{item.category_name}</td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{item.warehouse_name}</td>
+                            <td role="cell" className="sp-num-cell" data-label="On Hand">{fmtQty(item.on_hand_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Reserved">{fmtQty(item.reserved_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Available">{fmtQty(item.available_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Incoming">{fmtQty(item.incoming_qty)}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={curStock.page} pageSize={curStock.page_size} totalItems={curStock.total} onPageChange={setPage} />
                 </>
               )}
@@ -1001,7 +1025,7 @@ export function ReportsPage() {
           )}
 
           {invTab === "low-stock" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Low Stock & Out-of-Stock Report" description="Items at or below configured warehouse thresholds." />
               {loading ? (
                 <TableSkeleton rows={5} columns={8} />
@@ -1009,38 +1033,40 @@ export function ReportsPage() {
                 <EmptyState title="All stock levels are healthy" description="No low-stock or out-of-stock products match your filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>SKU</th>
-                        <th>Product</th>
-                        <th>Warehouse</th>
-                        <th style={{ textAlign: "right" }}>On Hand</th>
-                        <th style={{ textAlign: "right" }}>Available</th>
-                        <th style={{ textAlign: "right" }}>Threshold</th>
-                        <th style={{ textAlign: "right" }}>Suggested Replenish</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lowStock.items.map((item) => (
-                        <tr key={`${item.warehouse_id}-${item.product_id}`}>
-                          <td>{item.sku}</td>
-                          <td>{item.product_name}</td>
-                          <td>{item.warehouse_name}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.on_hand_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.available_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(item.low_stock_threshold)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                            {item.suggested_replenishment_qty !== null && item.suggested_replenishment_qty !== undefined
-                              ? fmtQty(item.suggested_replenishment_qty)
-                              : "—"}
-                          </td>
-                          <td><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">SKU</th>
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader" className="sp-num-cell">On Hand</th>
+                          <th role="columnheader" className="sp-num-cell">Available</th>
+                          <th role="columnheader" className="sp-num-cell">Threshold</th>
+                          <th role="columnheader" className="sp-num-cell">Suggested Replenish</th>
+                          <th role="columnheader">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {lowStock.items.map((item) => (
+                          <tr role="row" key={`${item.warehouse_id}-${item.product_id}`}>
+                            <td role="cell" className="sp-rec-code" data-label="SKU"><span className="sp-mono-code">{item.sku}</span></td>
+                            <td role="cell" className="sp-rec-lead"><strong>{item.product_name}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{item.warehouse_name}</td>
+                            <td role="cell" className="sp-num-cell" data-label="On Hand">{fmtQty(item.on_hand_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Available">{fmtQty(item.available_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Threshold">{fmtQty(item.low_stock_threshold)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Suggested Replenish">
+                              {item.suggested_replenishment_qty !== null && item.suggested_replenishment_qty !== undefined
+                                ? fmtQty(item.suggested_replenishment_qty)
+                                : "—"}
+                            </td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(item.stock_status)}>{item.stock_status.replaceAll("_", " ")}</StatusBadge></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={lowStock.page} pageSize={lowStock.page_size} totalItems={lowStock.total} onPageChange={setPage} />
                 </>
               )}
@@ -1048,47 +1074,51 @@ export function ReportsPage() {
           )}
 
           {invTab === "movements" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--space-4)" }}>
-                <StatCard label="Opening Balance" value={fmtQty(movements?.opening_balance)} isLoading={loading} />
-                <StatCard label="Total Incoming" value={fmtQty(movements?.total_incoming_qty)} tone="success" isLoading={loading} />
-                <StatCard label="Total Outgoing" value={fmtQty(movements?.total_outgoing_qty)} tone="danger" isLoading={loading} />
-                <StatCard label="Closing Balance" value={fmtQty(movements?.closing_balance)} tone="primary" isLoading={loading} />
-              </div>
+            <div className="sp-inventory-stack">
+              <Card padding="none" className="sp-list-panel">
+                <div className="sp-stat-grid is-strip">
+                  <StatCard label="Opening Balance" value={fmtQty(movements?.opening_balance)} isLoading={loading} />
+                  <StatCard label="Total Incoming" value={fmtQty(movements?.total_incoming_qty)} tone="success" isLoading={loading} />
+                  <StatCard label="Total Outgoing" value={fmtQty(movements?.total_outgoing_qty)} isLoading={loading} />
+                  <StatCard label="Closing Balance" value={fmtQty(movements?.closing_balance)} tone="primary" isLoading={loading} />
+                </div>
+              </Card>
 
-              <Card padding="none">
+              <Card padding="none" className="sp-list-panel">
                 <CardHeader title={`Grouped Movements (${movements?.group_by ?? filters.group_by})`} description="Opening balance includes all immutable movements before the selected start date." />
                 {loading ? (
                   <TableSkeleton rows={4} columns={6} />
                 ) : !movements?.groups.length ? (
                   <EmptyState title="No movements in this period" description="Try expanding the date range or resetting filters." />
                 ) : (
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Group</th>
-                        <th style={{ textAlign: "right" }}>Incoming</th>
-                        <th style={{ textAlign: "right" }}>Outgoing</th>
-                        <th style={{ textAlign: "right" }}>Net Change</th>
-                        <th style={{ textAlign: "right" }}>Entries</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {movements.groups.map((g) => (
-                        <tr key={g.group_key}>
-                          <td>{g.label}</td>
-                          <td style={{ textAlign: "right", color: "var(--color-success)", fontVariantNumeric: "tabular-nums" }}>+{fmtQty(g.total_incoming_qty)}</td>
-                          <td style={{ textAlign: "right", color: "var(--color-danger)", fontVariantNumeric: "tabular-nums" }}>-{fmtQty(g.total_outgoing_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(g.net_change)}</td>
-                          <td style={{ textAlign: "right" }}>{g.entry_count}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Group</th>
+                          <th role="columnheader" className="sp-num-cell">Incoming</th>
+                          <th role="columnheader" className="sp-num-cell">Outgoing</th>
+                          <th role="columnheader" className="sp-num-cell">Net Change</th>
+                          <th role="columnheader" className="sp-num-cell">Entries</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {movements.groups.map((g) => (
+                          <tr role="row" key={g.group_key}>
+                            <td role="cell" className="sp-rec-lead"><strong>{g.label}</strong></td>
+                            <td role="cell" className="sp-num-cell sp-qty-pos" data-label="Incoming">+{fmtQty(g.total_incoming_qty)}</td>
+                            <td role="cell" className="sp-num-cell sp-qty-out" data-label="Outgoing">-{fmtQty(g.total_outgoing_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Net Change">{fmtQty(g.net_change)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Entries">{g.entry_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </Card>
 
-              <Card padding="none">
+              <Card padding="none" className="sp-list-panel">
                 <CardHeader title="Movement Details" />
                 {loading ? (
                   <TableSkeleton rows={5} columns={8} />
@@ -1096,34 +1126,36 @@ export function ReportsPage() {
                   <EmptyState title="No movement entries" description="No ledger entries match the current filters." />
                 ) : (
                   <>
-                    <DataTable>
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Type</th>
-                          <th>Reference</th>
-                          <th>Product</th>
-                          <th>Warehouse</th>
-                          <th style={{ textAlign: "right" }}>Delta</th>
-                          <th style={{ textAlign: "right" }}>New Bal</th>
-                          <th>By</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {movements.items.map((m) => (
-                          <tr key={m.id}>
-                            <td>{fmtDateTime(m.transaction_date)}</td>
-                            <td><StatusBadge variant={Number(m.quantity_delta) >= 0 ? "success" : "danger"}>{m.movement_type}</StatusBadge></td>
-                            <td>{m.reference_label}</td>
-                            <td>{m.sku} — {m.product_name}</td>
-                            <td>{m.warehouse_name}</td>
-                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(m.quantity_delta)}</td>
-                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(m.new_on_hand)}</td>
-                            <td>{m.performed_by_name}</td>
+                    <div className="sp-table-wrap">
+                      <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                        <thead role="rowgroup">
+                          <tr role="row">
+                            <th role="columnheader">Date</th>
+                            <th role="columnheader">Type</th>
+                            <th role="columnheader">Reference</th>
+                            <th role="columnheader">Product</th>
+                            <th role="columnheader">Warehouse</th>
+                            <th role="columnheader" className="sp-num-cell">Delta</th>
+                            <th role="columnheader" className="sp-num-cell">New Bal</th>
+                            <th role="columnheader">By</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </DataTable>
+                        </thead>
+                        <tbody role="rowgroup">
+                          {movements.items.map((m) => (
+                            <tr role="row" key={m.id}>
+                              <td role="cell" className="sp-doc-date" data-label="Date"><DateTimeText text={fmtDateTime(m.transaction_date)} /></td>
+                              <td role="cell" className="sp-rec-mark"><StatusBadge variant={Number(m.quantity_delta) >= 0 ? "success" : "neutral"}>{m.movement_type}</StatusBadge></td>
+                              <td role="cell" className="sp-rec-code is-wide" data-label="Reference"><span className="sp-mono-code">{m.reference_label}</span></td>
+                              <td role="cell" className="sp-rec-lead"><span className="sp-mono-code">{m.sku}</span> — <strong>{m.product_name}</strong></td>
+                              <td role="cell" className="is-wide" data-label="Warehouse">{m.warehouse_name}</td>
+                              <td role="cell" className="sp-num-cell" data-label="Delta">{fmtQty(m.quantity_delta)}</td>
+                              <td role="cell" className="sp-num-cell" data-label="New Bal">{fmtQty(m.new_on_hand)}</td>
+                              <td role="cell" data-label="By">{m.performed_by_name}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                     <Pagination page={movements.page} pageSize={movements.page_size} totalItems={movements.total} onPageChange={setPage} />
                   </>
                 )}
@@ -1132,7 +1164,7 @@ export function ReportsPage() {
           )}
 
           {invTab === "ledger" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Stock Ledger Report" description="Reuses the immutable Stock Ledger query service." />
               {loading ? (
                 <TableSkeleton rows={5} columns={9} />
@@ -1140,36 +1172,38 @@ export function ReportsPage() {
                 <EmptyState title="No ledger entries found" description="Try adjusting the date range or filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Reference</th>
-                        <th>Product</th>
-                        <th>Warehouse</th>
-                        <th>Movement</th>
-                        <th style={{ textAlign: "right" }}>Delta</th>
-                        <th style={{ textAlign: "right" }}>Prev</th>
-                        <th style={{ textAlign: "right" }}>New</th>
-                        <th>Performed By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ledger.items.map((row) => (
-                        <tr key={row.id}>
-                          <td>{fmtDateTime(row.transaction_date)}</td>
-                          <td>{row.reference_label || row.reference_type}</td>
-                          <td>{row.product.sku} — {row.product.name}</td>
-                          <td>{row.warehouse.name}</td>
-                          <td><StatusBadge variant="neutral">{row.movement_type}</StatusBadge></td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(row.quantity_delta)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(row.previous_balance)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(row.new_balance)}</td>
-                          <td>{row.created_by_user?.full_name || row.created_by}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Date</th>
+                          <th role="columnheader">Reference</th>
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">Movement</th>
+                          <th role="columnheader" className="sp-num-cell">Delta</th>
+                          <th role="columnheader" className="sp-num-cell">Prev</th>
+                          <th role="columnheader" className="sp-num-cell">New</th>
+                          <th role="columnheader">Performed By</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {ledger.items.map((row) => (
+                          <tr role="row" key={row.id}>
+                            <td role="cell" className="sp-doc-date" data-label="Date"><DateTimeText text={fmtDateTime(row.transaction_date)} /></td>
+                            <td role="cell" className="sp-rec-code is-wide" data-label="Reference"><span className="sp-mono-code">{row.reference_label || row.reference_type}</span></td>
+                            <td role="cell" className="sp-rec-lead"><span className="sp-mono-code">{row.product.sku}</span> — <strong>{row.product.name}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{row.warehouse.name}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant="neutral">{row.movement_type}</StatusBadge></td>
+                            <td role="cell" className="sp-num-cell" data-label="Delta">{fmtQty(row.quantity_delta)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Prev">{fmtQty(row.previous_balance)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="New">{fmtQty(row.new_balance)}</td>
+                            <td role="cell" data-label="Performed By">{row.created_by_user?.full_name || row.created_by}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={ledger.page} pageSize={ledger.page_size} totalItems={ledger.total} onPageChange={setPage} />
                 </>
               )}
@@ -1180,8 +1214,9 @@ export function ReportsPage() {
 
       {/* ---------------- PURCHASE REPORTS ---------------- */}
       {category === "purchases" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <div className="sp-inventory-stack">
           <Tabs<PurchaseSubTab>
+            className="sp-tabs-joined"
             ariaLabel="Purchase report views"
             activeId={purTab}
             onChange={(next) => {
@@ -1198,15 +1233,17 @@ export function ReportsPage() {
           />
 
           {purTab === "summary" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--space-4)" }}>
-                <StatCard label="Total POs" value={purSummary?.total_purchase_orders ?? 0} subtext={`Draft: ${purSummary?.draft_orders ?? 0} · Cancelled: ${purSummary?.cancelled_orders ?? 0}`} isLoading={loading} />
-                <StatCard label="Open / Partial" value={`${(purSummary?.submitted_orders ?? 0) + (purSummary?.approved_orders ?? 0)} / ${purSummary?.partially_received_orders ?? 0}`} subtext={`Fully Received: ${purSummary?.fully_received_orders ?? 0}`} isLoading={loading} />
-                <StatCard label="Ordered Value" value={fmtCurrencies(purSummary?.ordered_values_by_currency)} subtext="Excludes cancelled POs" tone="primary" isLoading={loading} />
-                <StatCard label="Accepted Receipt Value" value={fmtCurrencies(purSummary?.accepted_receipt_values_by_currency)} tone="success" isLoading={loading} />
-                <StatCard label="Accepted Qty" value={fmtQty(purSummary?.total_received_accepted_qty)} subtext={`Rejected: ${fmtQty(purSummary?.total_rejected_qty)}`} isLoading={loading} />
-                <StatCard label="Outstanding Qty" value={fmtQty(purSummary?.outstanding_qty)} tone="warning" isLoading={loading} />
-              </div>
+            <div className="sp-inventory-stack">
+              <Card padding="none" className="sp-list-panel">
+                <div className="sp-stat-grid is-strip is-money">
+                  <StatCard label="Total POs" value={purSummary?.total_purchase_orders ?? 0} subtext={`Draft: ${purSummary?.draft_orders ?? 0} · Cancelled: ${purSummary?.cancelled_orders ?? 0}`} isLoading={loading} />
+                  <StatCard label="Open / Partial" value={`${(purSummary?.submitted_orders ?? 0) + (purSummary?.approved_orders ?? 0)} / ${purSummary?.partially_received_orders ?? 0}`} subtext={`Fully Received: ${purSummary?.fully_received_orders ?? 0}`} isLoading={loading} />
+                  <StatCard className="is-wide" label="Ordered Value" value={<AmountsText text={fmtCurrencies(purSummary?.ordered_values_by_currency)} />} subtext="Excludes cancelled POs" tone="primary" isLoading={loading} />
+                  <StatCard className="is-wide" label="Accepted Receipt Value" value={<AmountsText text={fmtCurrencies(purSummary?.accepted_receipt_values_by_currency)} />} tone="success" isLoading={loading} />
+                  <StatCard label="Accepted Qty" value={fmtQty(purSummary?.total_received_accepted_qty)} subtext={`Rejected: ${fmtQty(purSummary?.total_rejected_qty)}`} isLoading={loading} />
+                  <StatCard label="Outstanding Qty" value={fmtQty(purSummary?.outstanding_qty)} tone="warning" isLoading={loading} />
+                </div>
+              </Card>
               <ActivityBarChart
                 title="Purchase Activity Over Time"
                 subtitle="Ordered quantities grouped across the selected date range (cancelled excluded)."
@@ -1218,40 +1255,42 @@ export function ReportsPage() {
           )}
 
           {purTab === "orders" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Purchase Order Report" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !purOrders?.items.length ? (
                 <EmptyState title="No purchase orders found" description="Try expanding your date range or resetting filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>PO #</th>
-                        <th>Supplier</th>
-                        <th>Warehouse</th>
-                        <th>PO Date</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Ordered Amount</th>
-                        <th style={{ textAlign: "right" }}>Received Qty</th>
-                        <th style={{ textAlign: "right" }}>Outstanding</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {purOrders.items.map((po) => (
-                        <tr key={po.id}>
-                          <td><strong>{po.po_number}</strong></td>
-                          <td>{po.supplier_name}</td>
-                          <td>{po.warehouse_name}</td>
-                          <td>{fmtDate(po.po_date)}</td>
-                          <td><StatusBadge variant={badgeVariantForStatus(po.status)}>{po.status.replaceAll("_", " ")}</StatusBadge></td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{po.currency_code} {po.ordered_amount}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(po.received_accepted_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(po.outstanding_qty)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">PO #</th>
+                          <th role="columnheader">Supplier</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">PO Date</th>
+                          <th role="columnheader">Status</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Amount</th>
+                          <th role="columnheader" className="sp-num-cell">Received Qty</th>
+                          <th role="columnheader" className="sp-num-cell">Outstanding</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {purOrders.items.map((po) => (
+                          <tr role="row" key={po.id}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{po.po_number}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Supplier">{po.supplier_name}</td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{po.warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="PO Date">{fmtDate(po.po_date)}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(po.status)}>{po.status.replaceAll("_", " ")}</StatusBadge></td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Amount">{po.currency_code} {po.ordered_amount}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Received Qty">{fmtQty(po.received_accepted_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Outstanding">{fmtQty(po.outstanding_qty)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={purOrders.page} pageSize={purOrders.page_size} totalItems={purOrders.total} onPageChange={setPage} />
                 </>
               )}
@@ -1259,38 +1298,40 @@ export function ReportsPage() {
           )}
 
           {purTab === "suppliers" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Supplier Purchase Report" description="Grouped by supplier and currency (no cross-currency summing)." />
               {loading ? <TableSkeleton rows={5} columns={7} /> : !supPurchases?.items.length ? (
                 <EmptyState title="No supplier purchase activity" description="No non-cancelled purchase orders match the current filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Supplier</th>
-                        <th style={{ textAlign: "right" }}>PO Count</th>
-                        <th>Currency</th>
-                        <th style={{ textAlign: "right" }}>Ordered Value</th>
-                        <th style={{ textAlign: "right" }}>Accepted Value</th>
-                        <th style={{ textAlign: "right" }}>Outstanding Qty</th>
-                        <th>Last Purchase</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {supPurchases.items.map((s) => (
-                        <tr key={`${s.supplier_id}-${s.currency_code}`}>
-                          <td><strong>{s.supplier_name}</strong> ({s.supplier_code})</td>
-                          <td style={{ textAlign: "right" }}>{s.purchase_order_count}</td>
-                          <td>{s.currency_code}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{s.total_ordered_value}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{s.total_accepted_received_value}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(s.outstanding_qty)}</td>
-                          <td>{fmtDate(s.last_purchase_date)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Supplier</th>
+                          <th role="columnheader" className="sp-num-cell">PO Count</th>
+                          <th role="columnheader">Currency</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Value</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted Value</th>
+                          <th role="columnheader" className="sp-num-cell">Outstanding Qty</th>
+                          <th role="columnheader">Last Purchase</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {supPurchases.items.map((s) => (
+                          <tr role="row" key={`${s.supplier_id}-${s.currency_code}`}>
+                            <td role="cell" className="sp-rec-lead"><strong>{s.supplier_name}</strong> <span className="sp-nowrap">({s.supplier_code})</span></td>
+                            <td role="cell" className="sp-num-cell" data-label="PO Count">{s.purchase_order_count}</td>
+                            <td role="cell" data-label="Currency">{s.currency_code}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Value">{s.total_ordered_value}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Accepted Value">{s.total_accepted_received_value}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Outstanding Qty">{fmtQty(s.outstanding_qty)}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Last Purchase">{fmtDate(s.last_purchase_date)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={supPurchases.page} pageSize={supPurchases.page_size} totalItems={supPurchases.total} onPageChange={setPage} />
                 </>
               )}
@@ -1298,40 +1339,42 @@ export function ReportsPage() {
           )}
 
           {purTab === "products" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Product Purchase History" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !prodPurchases?.items.length ? (
                 <EmptyState title="No product purchase history" description="No PO line items match the selected filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Product</th>
-                        <th>Supplier</th>
-                        <th>PO #</th>
-                        <th>Order Date</th>
-                        <th style={{ textAlign: "right" }}>Ordered</th>
-                        <th style={{ textAlign: "right" }}>Accepted</th>
-                        <th style={{ textAlign: "right" }}>Unit Price</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {prodPurchases.items.map((p) => (
-                        <tr key={p.po_line_id}>
-                          <td>{p.sku} — {p.product_name}</td>
-                          <td>{p.supplier_name}</td>
-                          <td>{p.po_number}</td>
-                          <td>{fmtDate(p.po_date)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(p.ordered_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(p.accepted_received_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.currency_code} {p.unit_purchase_price}</td>
-                          <td><StatusBadge variant={badgeVariantForStatus(p.receipt_status)}>{p.receipt_status.replaceAll("_", " ")}</StatusBadge></td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader">Supplier</th>
+                          <th role="columnheader">PO #</th>
+                          <th role="columnheader">Order Date</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted</th>
+                          <th role="columnheader" className="sp-num-cell">Unit Price</th>
+                          <th role="columnheader">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {prodPurchases.items.map((p) => (
+                          <tr role="row" key={p.po_line_id}>
+                            <td role="cell" className="sp-rec-lead"><span className="sp-mono-code">{p.sku}</span> — <strong>{p.product_name}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Supplier">{p.supplier_name}</td>
+                            <td role="cell" className="sp-rec-code" data-label="PO #"><span className="sp-mono-code">{p.po_number}</span></td>
+                            <td role="cell" className="sp-doc-date" data-label="Order Date">{fmtDate(p.po_date)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered">{fmtQty(p.ordered_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Accepted">{fmtQty(p.accepted_received_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Unit Price">{p.currency_code} {p.unit_purchase_price}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(p.receipt_status)}>{p.receipt_status.replaceAll("_", " ")}</StatusBadge></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={prodPurchases.page} pageSize={prodPurchases.page_size} totalItems={prodPurchases.total} onPageChange={setPage} />
                 </>
               )}
@@ -1339,40 +1382,42 @@ export function ReportsPage() {
           )}
 
           {purTab === "receipts" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Goods Receipt Report" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !receipts?.items.length ? (
                 <EmptyState title="No goods receipts found" description="No receipts were posted in the selected date range." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>GRN #</th>
-                        <th>PO #</th>
-                        <th>Supplier</th>
-                        <th>Warehouse</th>
-                        <th>Receipt Date</th>
-                        <th style={{ textAlign: "right" }}>Accepted</th>
-                        <th style={{ textAlign: "right" }}>Rejected</th>
-                        <th>Received By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {receipts.items.map((r) => (
-                        <tr key={r.id}>
-                          <td><strong>{r.receipt_number}</strong></td>
-                          <td>{r.po_number}</td>
-                          <td>{r.supplier_name}</td>
-                          <td>{r.warehouse_name}</td>
-                          <td>{fmtDateTime(r.receipt_date)}</td>
-                          <td style={{ textAlign: "right", color: "var(--color-success)", fontVariantNumeric: "tabular-nums" }}>{fmtQty(r.accepted_qty)}</td>
-                          <td style={{ textAlign: "right", color: Number(r.rejected_qty) > 0 ? "var(--color-danger)" : undefined, fontVariantNumeric: "tabular-nums" }}>{fmtQty(r.rejected_qty)}</td>
-                          <td>{r.received_by_name}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">GRN #</th>
+                          <th role="columnheader">PO #</th>
+                          <th role="columnheader">Supplier</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">Receipt Date</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted</th>
+                          <th role="columnheader" className="sp-num-cell">Rejected</th>
+                          <th role="columnheader">Received By</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {receipts.items.map((r) => (
+                          <tr role="row" key={r.id}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{r.receipt_number}</strong></td>
+                            <td role="cell" className="sp-rec-code" data-label="PO #"><span className="sp-mono-code">{r.po_number}</span></td>
+                            <td role="cell" className="is-wide" data-label="Supplier">{r.supplier_name}</td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{r.warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Receipt Date"><DateTimeText text={fmtDateTime(r.receipt_date)} /></td>
+                            <td role="cell" className="sp-num-cell sp-qty-pos" data-label="Accepted">{fmtQty(r.accepted_qty)}</td>
+                            <td role="cell" className={`sp-num-cell ${Number(r.rejected_qty) > 0 ? "sp-qty-neg" : ""}`.trim()} data-label="Rejected">{fmtQty(r.rejected_qty)}</td>
+                            <td role="cell" data-label="Received By">{r.received_by_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={receipts.page} pageSize={receipts.page_size} totalItems={receipts.total} onPageChange={setPage} />
                 </>
               )}
@@ -1383,8 +1428,9 @@ export function ReportsPage() {
 
       {/* ---------------- SALES REPORTS ---------------- */}
       {category === "sales" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <div className="sp-inventory-stack">
           <Tabs<SalesSubTab>
+            className="sp-tabs-joined"
             ariaLabel="Sales report views"
             activeId={salTab}
             onChange={(next) => {
@@ -1401,59 +1447,63 @@ export function ReportsPage() {
           />
 
           {salTab === "summary" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--space-4)" }}>
-                <StatCard label="Total SOs" value={salSummary?.total_sales_orders ?? 0} subtext={`Draft: ${salSummary?.draft_orders ?? 0} · Cancelled: ${salSummary?.cancelled_orders ?? 0}`} isLoading={loading} />
-                <StatCard label="Ordered Value" value={fmtCurrencies(salSummary?.ordered_values_by_currency)} subtext="Excludes Draft & Cancelled" tone="primary" isLoading={loading} />
-                <StatCard label="Fulfilled Value" value={fmtCurrencies(salSummary?.fulfilled_values_by_currency)} subtext="Based on Goods Issues" tone="success" isLoading={loading} />
-                <StatCard label="Fulfilled Qty" value={fmtQty(salSummary?.total_fulfilled_qty)} subtext={`Ordered: ${fmtQty(salSummary?.total_ordered_qty)}`} isLoading={loading} />
-                <StatCard label="Outstanding Qty" value={fmtQty(salSummary?.outstanding_fulfilment_qty)} tone="warning" isLoading={loading} />
-              </div>
+            <div className="sp-inventory-stack">
+              <Card padding="none" className="sp-list-panel">
+                <div className="sp-stat-grid is-strip is-money">
+                  <StatCard className="is-wide" label="Total SOs" value={salSummary?.total_sales_orders ?? 0} subtext={`Draft: ${salSummary?.draft_orders ?? 0} · Cancelled: ${salSummary?.cancelled_orders ?? 0}`} isLoading={loading} />
+                  <StatCard className="is-wide" label="Ordered Value" value={<AmountsText text={fmtCurrencies(salSummary?.ordered_values_by_currency)} />} subtext="Excludes Draft & Cancelled" tone="primary" isLoading={loading} />
+                  <StatCard className="is-wide" label="Fulfilled Value" value={<AmountsText text={fmtCurrencies(salSummary?.fulfilled_values_by_currency)} />} subtext="Based on Goods Issues" tone="success" isLoading={loading} />
+                  <StatCard label="Fulfilled Qty" value={fmtQty(salSummary?.total_fulfilled_qty)} subtext={`Ordered: ${fmtQty(salSummary?.total_ordered_qty)}`} isLoading={loading} />
+                  <StatCard label="Outstanding Qty" value={fmtQty(salSummary?.outstanding_fulfilment_qty)} tone="warning" isLoading={loading} />
+                </div>
+              </Card>
               <ActivityBarChart
                 title="Sales Fulfilment Over Time"
                 subtitle="Fulfilled quantities from active sales orders (Draft & Cancelled excluded)."
                 data={salSummary?.activity_over_time ?? []}
-                color="var(--color-success)"
+                color="var(--color-primary)"
                 metricLabel="Fulfilled Qty"
               />
             </div>
           )}
 
           {salTab === "orders" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Sales Order Report" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !salOrders?.items.length ? (
                 <EmptyState title="No sales orders found" description="No sales orders match the current filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>SO #</th>
-                        <th>Customer</th>
-                        <th>Warehouse</th>
-                        <th>Order Date</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Ordered Amount</th>
-                        <th style={{ textAlign: "right" }}>Fulfilled Qty</th>
-                        <th style={{ textAlign: "right" }}>Outstanding</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {salOrders.items.map((so) => (
-                        <tr key={so.id}>
-                          <td><strong>{so.so_number}</strong></td>
-                          <td>{so.customer_name}</td>
-                          <td>{so.warehouse_name}</td>
-                          <td>{fmtDate(so.order_date)}</td>
-                          <td><StatusBadge variant={badgeVariantForStatus(so.status)}>{so.status.replaceAll("_", " ")}</StatusBadge></td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{so.currency_code} {so.ordered_amount}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(so.fulfilled_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(so.outstanding_qty)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">SO #</th>
+                          <th role="columnheader">Customer</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">Order Date</th>
+                          <th role="columnheader">Status</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Amount</th>
+                          <th role="columnheader" className="sp-num-cell">Fulfilled Qty</th>
+                          <th role="columnheader" className="sp-num-cell">Outstanding</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {salOrders.items.map((so) => (
+                          <tr role="row" key={so.id}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{so.so_number}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Customer">{so.customer_name}</td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{so.warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Order Date">{fmtDate(so.order_date)}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(so.status)}>{so.status.replaceAll("_", " ")}</StatusBadge></td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Amount">{so.currency_code} {so.ordered_amount}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Fulfilled Qty">{fmtQty(so.fulfilled_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Outstanding">{fmtQty(so.outstanding_qty)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={salOrders.page} pageSize={salOrders.page_size} totalItems={salOrders.total} onPageChange={setPage} />
                 </>
               )}
@@ -1461,36 +1511,38 @@ export function ReportsPage() {
           )}
 
           {salTab === "customers" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Customer Sales Report" description="Excludes Draft and Cancelled orders; grouped by currency." />
               {loading ? <TableSkeleton rows={5} columns={6} /> : !custSales?.items.length ? (
                 <EmptyState title="No customer sales found" description="No active sales orders match your filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Customer</th>
-                        <th style={{ textAlign: "right" }}>SO Count</th>
-                        <th>Currency</th>
-                        <th style={{ textAlign: "right" }}>Ordered Value</th>
-                        <th style={{ textAlign: "right" }}>Fulfilled Value</th>
-                        <th>Last Order</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {custSales.items.map((c) => (
-                        <tr key={`${c.customer_id}-${c.currency_code}`}>
-                          <td><strong>{c.customer_name}</strong> ({c.customer_code})</td>
-                          <td style={{ textAlign: "right" }}>{c.sales_order_count}</td>
-                          <td>{c.currency_code}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{c.total_ordered_value}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{c.total_fulfilled_value}</td>
-                          <td>{fmtDate(c.last_order_date)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Customer</th>
+                          <th role="columnheader" className="sp-num-cell">SO Count</th>
+                          <th role="columnheader">Currency</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Value</th>
+                          <th role="columnheader" className="sp-num-cell">Fulfilled Value</th>
+                          <th role="columnheader">Last Order</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {custSales.items.map((c) => (
+                          <tr role="row" key={`${c.customer_id}-${c.currency_code}`}>
+                            <td role="cell" className="sp-rec-lead"><strong>{c.customer_name}</strong> <span className="sp-nowrap">({c.customer_code})</span></td>
+                            <td role="cell" className="sp-num-cell" data-label="SO Count">{c.sales_order_count}</td>
+                            <td role="cell" data-label="Currency">{c.currency_code}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Value">{c.total_ordered_value}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Fulfilled Value">{c.total_fulfilled_value}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Last Order">{fmtDate(c.last_order_date)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={custSales.page} pageSize={custSales.page_size} totalItems={custSales.total} onPageChange={setPage} />
                 </>
               )}
@@ -1498,40 +1550,42 @@ export function ReportsPage() {
           )}
 
           {salTab === "products" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Product Sales Report" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !prodSales?.items.length ? (
                 <EmptyState title="No product sales found" description="No active sales order lines match your filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Product</th>
-                        <th>Currency</th>
-                        <th style={{ textAlign: "right" }}>Ordered Qty</th>
-                        <th style={{ textAlign: "right" }}>Fulfilled Qty</th>
-                        <th style={{ textAlign: "right" }}>Outstanding</th>
-                        <th style={{ textAlign: "right" }}>Ordered Value</th>
-                        <th style={{ textAlign: "right" }}>Fulfilled Value</th>
-                        <th style={{ textAlign: "right" }}>Avg Price</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {prodSales.items.map((p) => (
-                        <tr key={`${p.product_id}-${p.currency_code}`}>
-                          <td>{p.sku} — {p.product_name}</td>
-                          <td>{p.currency_code}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(p.quantity_ordered)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(p.quantity_fulfilled)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(p.outstanding_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.ordered_sales_value}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.fulfilled_sales_value}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.average_selling_price ?? "—"}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader">Currency</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Qty</th>
+                          <th role="columnheader" className="sp-num-cell">Fulfilled Qty</th>
+                          <th role="columnheader" className="sp-num-cell">Outstanding</th>
+                          <th role="columnheader" className="sp-num-cell">Ordered Value</th>
+                          <th role="columnheader" className="sp-num-cell">Fulfilled Value</th>
+                          <th role="columnheader" className="sp-num-cell">Avg Price</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {prodSales.items.map((p) => (
+                          <tr role="row" key={`${p.product_id}-${p.currency_code}`}>
+                            <td role="cell" className="sp-rec-lead"><span className="sp-mono-code">{p.sku}</span> — <strong>{p.product_name}</strong></td>
+                            <td role="cell" data-label="Currency">{p.currency_code}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Qty">{fmtQty(p.quantity_ordered)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Fulfilled Qty">{fmtQty(p.quantity_fulfilled)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Outstanding">{fmtQty(p.outstanding_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Ordered Value">{p.ordered_sales_value}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Fulfilled Value">{p.fulfilled_sales_value}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Avg Price">{p.average_selling_price ?? "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={prodSales.page} pageSize={prodSales.page_size} totalItems={prodSales.total} onPageChange={setPage} />
                 </>
               )}
@@ -1539,40 +1593,42 @@ export function ReportsPage() {
           )}
 
           {salTab === "goods-issues" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Goods Issue Report" />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !goodsIssues?.items.length ? (
                 <EmptyState title="No goods issues found" description="No goods issues were posted in the selected period." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>GI #</th>
-                        <th>SO #</th>
-                        <th>Customer</th>
-                        <th>Warehouse</th>
-                        <th>Issue Date</th>
-                        <th>Product</th>
-                        <th style={{ textAlign: "right" }}>Issued Qty</th>
-                        <th>Issued By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {goodsIssues.items.map((g) => (
-                        <tr key={g.gi_line_id}>
-                          <td><strong>{g.issue_number}</strong></td>
-                          <td>{g.so_number}</td>
-                          <td>{g.customer_name}</td>
-                          <td>{g.warehouse_name}</td>
-                          <td>{fmtDateTime(g.issue_date)}</td>
-                          <td>{g.sku} — {g.product_name}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(g.issued_qty)}</td>
-                          <td>{g.issued_by_name}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">GI #</th>
+                          <th role="columnheader">SO #</th>
+                          <th role="columnheader">Customer</th>
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">Issue Date</th>
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader" className="sp-num-cell">Issued Qty</th>
+                          <th role="columnheader">Issued By</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {goodsIssues.items.map((g) => (
+                          <tr role="row" key={g.gi_line_id}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{g.issue_number}</strong></td>
+                            <td role="cell" className="sp-rec-code" data-label="SO #"><span className="sp-mono-code">{g.so_number}</span></td>
+                            <td role="cell" className="is-wide" data-label="Customer">{g.customer_name}</td>
+                            <td role="cell" className="is-wide" data-label="Warehouse">{g.warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Issue Date"><DateTimeText text={fmtDateTime(g.issue_date)} /></td>
+                            <td role="cell" className="is-wide" data-label="Product"><span className="sp-mono-code">{g.sku}</span> — {g.product_name}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Issued Qty">{fmtQty(g.issued_qty)}</td>
+                            <td role="cell" data-label="Issued By">{g.issued_by_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={goodsIssues.page} pageSize={goodsIssues.page_size} totalItems={goodsIssues.total} onPageChange={setPage} />
                 </>
               )}
@@ -1583,8 +1639,9 @@ export function ReportsPage() {
 
       {/* ---------------- TRANSFER REPORTS ---------------- */}
       {category === "transfers" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <div className="sp-inventory-stack">
           <Tabs<TransferSubTab>
+            className="sp-tabs-joined"
             ariaLabel="Stock transfer report views"
             activeId={trTab}
             onChange={(next) => {
@@ -1600,61 +1657,65 @@ export function ReportsPage() {
           />
 
           {trTab === "summary" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--space-4)" }}>
-                <StatCard label="Total Transfers" value={trSummary?.total_transfers ?? 0} subtext={`Draft: ${trSummary?.draft_transfers ?? 0} · Cancelled: ${trSummary?.cancelled_transfers ?? 0}`} isLoading={loading} />
-                <StatCard label="Dispatched Qty" value={fmtQty(trSummary?.total_dispatched_qty)} tone="primary" isLoading={loading} />
-                <StatCard label="Accepted Received" value={fmtQty(trSummary?.total_accepted_received_qty)} tone="success" isLoading={loading} />
-                <StatCard label="Rejected Qty" value={fmtQty(trSummary?.total_rejected_qty)} tone={(Number(trSummary?.total_rejected_qty || 0) > 0) ? "danger" : "default"} isLoading={loading} />
-                <StatCard label="In Transit Qty" value={fmtQty(trSummary?.outstanding_in_transit_qty)} subtext="Dispatched − Accepted − Rejected" tone="warning" isLoading={loading} />
-              </div>
+            <div className="sp-inventory-stack">
+              <Card padding="none" className="sp-list-panel">
+                <div className="sp-stat-grid is-strip">
+                  <StatCard className="is-wide" label="Total Transfers" value={trSummary?.total_transfers ?? 0} subtext={`Draft: ${trSummary?.draft_transfers ?? 0} · Cancelled: ${trSummary?.cancelled_transfers ?? 0}`} isLoading={loading} />
+                  <StatCard label="Dispatched Qty" value={fmtQty(trSummary?.total_dispatched_qty)} tone="primary" isLoading={loading} />
+                  <StatCard label="Accepted Received" value={fmtQty(trSummary?.total_accepted_received_qty)} tone="success" isLoading={loading} />
+                  <StatCard label="Rejected Qty" value={fmtQty(trSummary?.total_rejected_qty)} tone={(Number(trSummary?.total_rejected_qty || 0) > 0) ? "danger" : "default"} isLoading={loading} />
+                  <StatCard label="In Transit Qty" value={fmtQty(trSummary?.outstanding_in_transit_qty)} subtext="Dispatched − Accepted − Rejected" tone="warning" isLoading={loading} />
+                </div>
+              </Card>
               <ActivityBarChart
                 title="Transfer Dispatch Activity Over Time"
                 subtitle="Dispatched quantities across inter-warehouse transfers."
                 data={trSummary?.activity_over_time ?? []}
-                color="var(--color-warning)"
+                color="var(--color-primary)"
                 metricLabel="Dispatched Qty"
               />
             </div>
           )}
 
           {trTab === "orders" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Warehouse Transfer Report" />
               {loading ? <TableSkeleton rows={5} columns={9} /> : !trOrders?.items.length ? (
                 <EmptyState title="No transfers found" description="No stock transfers match the current filters." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Transfer #</th>
-                        <th>Source WH</th>
-                        <th>Destination WH</th>
-                        <th>Transfer Date</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Products</th>
-                        <th style={{ textAlign: "right" }}>Dispatched</th>
-                        <th style={{ textAlign: "right" }}>Accepted</th>
-                        <th style={{ textAlign: "right" }}>In Transit</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trOrders.items.map((t) => (
-                        <tr key={t.id}>
-                          <td><strong>{t.transfer_number}</strong></td>
-                          <td>{t.source_warehouse_name}</td>
-                          <td>{t.destination_warehouse_name}</td>
-                          <td>{fmtDate(t.transfer_date)}</td>
-                          <td><StatusBadge variant={badgeVariantForStatus(t.status)}>{t.status.replaceAll("_", " ")}</StatusBadge></td>
-                          <td style={{ textAlign: "right" }}>{t.product_count}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(t.dispatched_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(t.received_accepted_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(t.outstanding_qty)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Transfer #</th>
+                          <th role="columnheader">Source WH</th>
+                          <th role="columnheader">Destination WH</th>
+                          <th role="columnheader">Transfer Date</th>
+                          <th role="columnheader">Status</th>
+                          <th role="columnheader" className="sp-num-cell">Products</th>
+                          <th role="columnheader" className="sp-num-cell">Dispatched</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted</th>
+                          <th role="columnheader" className="sp-num-cell">In Transit</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {trOrders.items.map((t) => (
+                          <tr role="row" key={t.id}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{t.transfer_number}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Source WH">{t.source_warehouse_name}</td>
+                            <td role="cell" className="is-wide" data-label="Destination WH">{t.destination_warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Transfer Date">{fmtDate(t.transfer_date)}</td>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={badgeVariantForStatus(t.status)}>{t.status.replaceAll("_", " ")}</StatusBadge></td>
+                            <td role="cell" className="sp-num-cell" data-label="Products">{t.product_count}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Dispatched">{fmtQty(t.dispatched_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Accepted">{fmtQty(t.received_accepted_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="In Transit">{fmtQty(t.outstanding_qty)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={trOrders.page} pageSize={trOrders.page_size} totalItems={trOrders.total} onPageChange={setPage} />
                 </>
               )}
@@ -1662,42 +1723,44 @@ export function ReportsPage() {
           )}
 
           {trTab === "in-transit" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Stock in Transit Report" description="In-transit qty = Dispatched − Accepted Received − Rejected." />
               {loading ? <TableSkeleton rows={5} columns={9} /> : !trTransit?.items.length ? (
                 <EmptyState title="No stock currently in transit" description="All dispatched transfers have been fully accounted for." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Transfer #</th>
-                        <th>Route</th>
-                        <th>Product</th>
-                        <th style={{ textAlign: "right" }}>Dispatched</th>
-                        <th style={{ textAlign: "right" }}>Accepted</th>
-                        <th style={{ textAlign: "right" }}>Rejected</th>
-                        <th style={{ textAlign: "right" }}>Remaining</th>
-                        <th>Dispatch Date</th>
-                        <th>Expected Arrival</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trTransit.items.map((it) => (
-                        <tr key={`${it.transfer_id}-${it.product_id}`}>
-                          <td><strong>{it.transfer_number}</strong></td>
-                          <td>{it.source_warehouse_name} → {it.destination_warehouse_name}</td>
-                          <td>{it.sku} — {it.product_name}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(it.dispatched_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(it.accepted_received_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(it.rejected_qty)}</td>
-                          <td style={{ textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{fmtQty(it.remaining_in_transit_qty)}</td>
-                          <td>{fmtDate(it.dispatch_date)}</td>
-                          <td>{fmtDate(it.expected_arrival_date)}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Transfer #</th>
+                          <th role="columnheader">Route</th>
+                          <th role="columnheader">Product</th>
+                          <th role="columnheader" className="sp-num-cell">Dispatched</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted</th>
+                          <th role="columnheader" className="sp-num-cell">Rejected</th>
+                          <th role="columnheader" className="sp-num-cell">Remaining</th>
+                          <th role="columnheader">Dispatch Date</th>
+                          <th role="columnheader">Expected Arrival</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {trTransit.items.map((it) => (
+                          <tr role="row" key={`${it.transfer_id}-${it.product_id}`}>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{it.transfer_number}</strong></td>
+                            <td role="cell" className="is-wide" data-label="Route">{it.source_warehouse_name} → {it.destination_warehouse_name}</td>
+                            <td role="cell" className="is-wide" data-label="Product"><span className="sp-mono-code">{it.sku}</span> — {it.product_name}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Dispatched">{fmtQty(it.dispatched_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Accepted">{fmtQty(it.accepted_received_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Rejected">{fmtQty(it.rejected_qty)}</td>
+                            <td role="cell" className="sp-num-cell sp-line-remaining" data-label="Remaining">{fmtQty(it.remaining_in_transit_qty)}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Dispatch Date">{fmtDate(it.dispatch_date)}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Expected Arrival">{fmtDate(it.expected_arrival_date)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={trTransit.page} pageSize={trTransit.page_size} totalItems={trTransit.total} onPageChange={setPage} />
                 </>
               )}
@@ -1705,42 +1768,44 @@ export function ReportsPage() {
           )}
 
           {trTab === "history" && (
-            <Card padding="none">
+            <Card padding="none" className="sp-list-panel">
               <CardHeader title="Transfer History" description="Complete dispatch and receipt audit events with responsible users." />
               {loading ? <TableSkeleton rows={5} columns={8} /> : !trHistory?.items.length ? (
                 <EmptyState title="No transfer history events" description="No dispatches or receipts were recorded in this period." />
               ) : (
                 <>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Event</th>
-                        <th>Document #</th>
-                        <th>Transfer #</th>
-                        <th>Route</th>
-                        <th>Date</th>
-                        <th style={{ textAlign: "right" }}>Total Qty</th>
-                        <th style={{ textAlign: "right" }}>Accepted / Rejected</th>
-                        <th>Performed By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trHistory.items.map((e) => (
-                        <tr key={`${e.event_type}-${e.event_id}`}>
-                          <td><StatusBadge variant={e.event_type === "DISPATCH" ? "primary" : "success"}>{e.event_type}</StatusBadge></td>
-                          <td><strong>{e.document_number}</strong></td>
-                          <td>{e.transfer_number}</td>
-                          <td>{e.source_warehouse_name} → {e.destination_warehouse_name}</td>
-                          <td>{fmtDateTime(e.event_date)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(e.total_qty)}</td>
-                          <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                            {e.event_type === "RECEIPT" ? `${fmtQty(e.accepted_qty)} / ${fmtQty(e.rejected_qty)}` : "—"}
-                          </td>
-                          <td>{e.actor_name}</td>
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-doc-table sp-master-table sp-report-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Event</th>
+                          <th role="columnheader">Document #</th>
+                          <th role="columnheader">Transfer #</th>
+                          <th role="columnheader">Route</th>
+                          <th role="columnheader">Date</th>
+                          <th role="columnheader" className="sp-num-cell">Total Qty</th>
+                          <th role="columnheader" className="sp-num-cell">Accepted / Rejected</th>
+                          <th role="columnheader">Performed By</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </DataTable>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {trHistory.items.map((e) => (
+                          <tr role="row" key={`${e.event_type}-${e.event_id}`}>
+                            <td role="cell" className="sp-rec-mark"><StatusBadge variant={e.event_type === "DISPATCH" ? "primary" : "success"}>{e.event_type}</StatusBadge></td>
+                            <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{e.document_number}</strong></td>
+                            <td role="cell" className="sp-rec-code" data-label="Transfer #"><span className="sp-mono-code">{e.transfer_number}</span></td>
+                            <td role="cell" className="is-wide" data-label="Route">{e.source_warehouse_name} → {e.destination_warehouse_name}</td>
+                            <td role="cell" className="sp-doc-date" data-label="Date"><DateTimeText text={fmtDateTime(e.event_date)} /></td>
+                            <td role="cell" className="sp-num-cell" data-label="Total Qty">{fmtQty(e.total_qty)}</td>
+                            <td role="cell" className="sp-num-cell" data-label="Accepted / Rejected">
+                              {e.event_type === "RECEIPT" ? `${fmtQty(e.accepted_qty)} / ${fmtQty(e.rejected_qty)}` : "—"}
+                            </td>
+                            <td role="cell" data-label="Performed By">{e.actor_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <Pagination page={trHistory.page} pageSize={trHistory.page_size} totalItems={trHistory.total} onPageChange={setPage} />
                 </>
               )}
@@ -1751,62 +1816,64 @@ export function ReportsPage() {
 
       {/* ---------------- STOCK VALUATION ---------------- */}
       {category === "valuation" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <div className="sp-inventory-stack">
           <Alert variant="warning">
             <strong>Stock Valuation Unavailable:</strong>{" "}
             {valuation?.explanation || "Perpetual inventory costing data is not currently configured."}
           </Alert>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "var(--space-4)" }}>
-            <StatCard label="Valuation Status" value="Unavailable" tone="warning" isLoading={loading} />
-            <StatCard label="Costing Method" value={valuation?.costing_method || "Not Configured"} isLoading={loading} />
-            <StatCard label="Active Products" value={valuation?.total_active_products ?? 0} isLoading={loading} />
-            <StatCard label="Total On-Hand Qty" value={fmtQty(valuation?.total_on_hand_qty)} subtext="Quantity only — no monetary valuation" isLoading={loading} />
-          </div>
+          <Card padding="none" className="sp-list-panel">
+            <div className="sp-stat-grid is-strip">
+              <StatCard label="Valuation Status" value="Unavailable" tone="warning" isLoading={loading} />
+              <StatCard label="Costing Method" value={valuation?.costing_method || "Not Configured"} isLoading={loading} />
+              <StatCard label="Active Products" value={valuation?.total_active_products ?? 0} isLoading={loading} />
+              <StatCard label="Total On-Hand Qty" value={fmtQty(valuation?.total_on_hand_qty)} subtext="Quantity only — no monetary valuation" isLoading={loading} />
+            </div>
+          </Card>
 
-          <Card>
+          <Card padding="none" className="sp-list-panel">
             <CardHeader title="Required Costing Data" description="To enable accurate product-wise and warehouse-wise inventory valuation, the following costing capabilities are required:" />
-            <ul style={{ margin: 0, paddingLeft: "var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-2)", fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
+            <ul className="sp-report-list">
               {(valuation?.required_costing_data ?? []).map((req) => (
                 <li key={req}>{req}</li>
               ))}
             </ul>
           </Card>
 
-          <Card padding="none">
+          <Card padding="none" className="sp-list-panel">
             <CardHeader title="Warehouse Stock Quantity Context" description="Physical stock totals by warehouse (monetary valuation intentionally omitted)." />
             {loading ? <TableSkeleton rows={3} columns={5} /> : !valuation?.warehouse_stock_context.length ? (
               <EmptyState title="No warehouse balances found" />
             ) : (
-              <DataTable>
-                <thead>
-                  <tr>
-                    <th>Warehouse</th>
-                    <th style={{ textAlign: "right" }}>Products</th>
-                    <th style={{ textAlign: "right" }}>On Hand Qty</th>
-                    <th style={{ textAlign: "right" }}>Available Qty</th>
-                    <th style={{ textAlign: "right" }}>Incoming Qty</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {valuation.warehouse_stock_context.map((w) => (
-                    <tr key={w.warehouse_id}>
-                      <td><strong>{w.warehouse_name}</strong> ({w.warehouse_code})</td>
-                      <td style={{ textAlign: "right" }}>{w.product_count}</td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.on_hand_qty)}</td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.available_qty)}</td>
-                      <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtQty(w.incoming_qty)}</td>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-record-table sp-report-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">Warehouse</th>
+                      <th role="columnheader" className="sp-num-cell">Products</th>
+                      <th role="columnheader" className="sp-num-cell">On Hand Qty</th>
+                      <th role="columnheader" className="sp-num-cell">Available Qty</th>
+                      <th role="columnheader" className="sp-num-cell">Incoming Qty</th>
                     </tr>
-                  ))}
-                </tbody>
-              </DataTable>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {valuation.warehouse_stock_context.map((w) => (
+                      <tr role="row" key={w.warehouse_id}>
+                        <td role="cell" className="sp-rec-lead"><strong>{w.warehouse_name}</strong> <span className="sp-nowrap">({w.warehouse_code})</span></td>
+                        <td role="cell" className="sp-num-cell" data-label="Products">{w.product_count}</td>
+                        <td role="cell" className="sp-num-cell" data-label="On Hand Qty">{fmtQty(w.on_hand_qty)}</td>
+                        <td role="cell" className="sp-num-cell" data-label="Available Qty">{fmtQty(w.available_qty)}</td>
+                        <td role="cell" className="sp-num-cell" data-label="Incoming Qty">{fmtQty(w.incoming_qty)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </div>
       )}
-      <div className="mt-6">
-        <AdvancedReportsPanel />
-      </div>
+      <AdvancedReportsPanel />
     </div>
   );
 }

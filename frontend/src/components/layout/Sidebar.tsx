@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { X } from "lucide-react";
-import { NAV_ITEMS, type NavItem } from "../../config/navigation";
+import { NAV_ITEMS } from "../../config/navigation";
 import { BrandMark } from "../ui/BrandMark";
 
 interface SidebarProps {
@@ -11,7 +11,27 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-const SECTIONS: NavItem["section"][] = ["Core", "Operations", "Administration"];
+/** Display grouping only. Routes and role access stay in config/navigation.ts. */
+const GROUPS: { label: string | null; ids: string[] }[] = [
+  { label: null, ids: ["overview"] },
+  { label: "Stock", ids: ["inventory", "tracking", "locations", "stock-transfers", "valuation"] },
+  { label: "Orders", ids: ["purchase-orders", "sales-orders", "returns"] },
+  { label: "Catalogue", ids: ["products", "categories", "warehouses", "imports"] },
+  { label: "Partners", ids: ["suppliers", "supplier-catalogue", "customers"] },
+  { label: "Insight", ids: ["reports"] },
+  { label: "Administration", ids: ["companies", "user-management", "audit-logs", "settings"] },
+];
+
+const GROUPED_IDS = new Set(GROUPS.flatMap((group) => group.ids));
+
+const NAV_GROUPS = GROUPS.map(({ label, ids }) => ({
+  label,
+  items: [
+    ...ids.flatMap((id) => NAV_ITEMS.filter((item) => item.id === id)),
+    // Any item without a group still appears, under Administration
+    ...(label === "Administration" ? NAV_ITEMS.filter((item) => !GROUPED_IDS.has(item.id)) : []),
+  ],
+}));
 
 export function Sidebar({
   collapsed,
@@ -44,24 +64,22 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
           >
-            <X size={18} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
         <nav className="sp-sidebar-nav">
-          {SECTIONS.map((section) => {
-            const items = NAV_ITEMS.filter(
-              (item) =>
-                item.section === section &&
-                (!item.allowedRoles || !userRole || item.allowedRoles.includes(userRole))
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter(
+              (item) => !item.allowedRoles || !userRole || item.allowedRoles.includes(userRole)
             );
             if (items.length === 0) {
               return null;
             }
             return (
-              <div key={section}>
-                {(!collapsed || mobileOpen) && (
-                  <div className="sp-nav-section-label">{section}</div>
+              <div key={group.label ?? "top"} className="sp-nav-group">
+                {group.label && (!collapsed || mobileOpen) && (
+                  <div className="sp-nav-section-label">{group.label}</div>
                 )}
                 {items.map((item) => {
                   const Icon = item.icon;

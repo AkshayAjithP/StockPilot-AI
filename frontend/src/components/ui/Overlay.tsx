@@ -67,7 +67,7 @@ export function Dialog({
             <X size={16} />
           </IconButton>
         </div>
-        <div className={size === "xl" ? "sp-dialog-body" : undefined}>{children}</div>
+        <div className="sp-dialog-body">{children}</div>
         {footer && <div className="sp-dialog-footer">{footer}</div>}
       </div>
     </div>

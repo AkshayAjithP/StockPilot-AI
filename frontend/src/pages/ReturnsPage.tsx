@@ -15,7 +15,6 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   Dialog,
   EmptyState,
   FilterBar,
@@ -34,7 +33,7 @@ type ReturnTab = "purchase" | "sales";
 const STATUS_VARIANTS: Record<string, "neutral" | "success" | "danger"> = {
   DRAFT: "neutral",
   POSTED: "success",
-  CANCELLED: "danger",
+  CANCELLED: "neutral",
 };
 
 export function ReturnsPage() {
@@ -111,12 +110,12 @@ export function ReturnsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Returns"
         subtitle="Manage partial and full Purchase Returns (against posted GRNs) and Sales Returns (against posted GIs)."
         actions={
-          <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
+          <Button variant="secondary" onClick={loadData} disabled={loading}>
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
             Refresh
           </Button>
@@ -124,6 +123,7 @@ export function ReturnsPage() {
       />
 
       <Tabs
+        className="sp-tabs-joined"
         items={[
           { id: "purchase", label: "Purchase Returns" },
           { id: "sales", label: "Sales Returns" },
@@ -139,9 +139,9 @@ export function ReturnsPage() {
       {feedback && <Alert variant="success">{feedback}</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <Card>
+      <Card padding="none" className="sp-list-panel">
         <FilterBar>
-          <div className="max-w-xs">
+          <div className="sp-list-filter">
             <FormField label="Status">
               <Select
                 value={statusFilter}
@@ -169,63 +169,65 @@ export function ReturnsPage() {
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Return #</th>
-                  <th>Source Doc</th>
-                  <th>{tab === "purchase" ? "Supplier" : "Customer"}</th>
-                  <th>Warehouse</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="font-mono text-xs">{item.return_number}</td>
-                    <td>
-                      <div className="font-mono text-xs">{item.source_document_number}</div>
-                      <div className="text-xs text-slate-500">{item.order_number}</div>
-                    </td>
-                    <td>{item.party_name}</td>
-                    <td>{item.warehouse_code}</td>
-                    <td>
-                      <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
-                        {item.status}
-                      </StatusBadge>
-                    </td>
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => setSelected(item)}>
-                          View
-                        </Button>
-                        {canWrite && item.status === "DRAFT" && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={busyId === item.id}
-                              onClick={() => handlePost(item)}
-                            >
-                              Post
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              disabled={busyId === item.id}
-                              onClick={() => handleCancel(item)}
-                            >
-                              Cancel
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-return-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Return #</th>
+                    <th role="columnheader">Source Doc</th>
+                    <th role="columnheader">{tab === "purchase" ? "Supplier" : "Customer"}</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {data.items.map((item) => (
+                    <tr role="row" key={item.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{item.return_number}</strong></td>
+                      <td role="cell" data-label="Source Doc">
+                        <div className="sp-mono-code">{item.source_document_number}</div>
+                        <div className="sp-mono-code sp-doc-party-code">{item.order_number}</div>
+                      </td>
+                      <td role="cell" className="sp-doc-party" data-label={tab === "purchase" ? "Supplier" : "Customer"}>{item.party_name}</td>
+                      <td role="cell" className="sp-mono-code" data-label="Warehouse">{item.warehouse_code}</td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
+                          {item.status}
+                        </StatusBadge>
+                      </td>
+                      <td role="cell" className="sp-doc-actions">
+                        <div>
+                          <Button size="sm" variant="ghost" onClick={() => setSelected(item)}>
+                            View
+                          </Button>
+                          {canWrite && item.status === "DRAFT" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={busyId === item.id}
+                                onClick={() => handlePost(item)}
+                              >
+                                Post
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                disabled={busyId === item.id}
+                                onClick={() => handleCancel(item)}
+                              >
+                                Cancel
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={data.page}
@@ -242,38 +244,43 @@ export function ReturnsPage() {
         onClose={() => setSelected(null)}
         title={selected ? `${selected.return_number} Details` : ""}
         description={selected ? `${selected.source_document_number} · ${selected.order_number}` : undefined}
-        size="lg"
+        size="xl"
       >
         {selected && (
-          <div className="space-y-4 text-sm">
-            <div>
-              <div className="text-xs text-slate-500">Reason</div>
-              <div>{selected.reason}</div>
+          <div className="sp-doc">
+            <div className="sp-doc-header sp-doc-reason">
+              <h4 className="sp-doc-heading">Reason</h4>
+              <p>{selected.reason}</p>
             </div>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>{selected.return_type === "PURCHASE_RETURN" ? "Qty" : "Accepted / Rejected"}</th>
-                  <th>Price Snapshot</th>
-                  <th>Ledger Ref</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selected.lines.map((ln) => (
-                  <tr key={ln.id}>
-                    <td>{ln.product_sku} — {ln.product_name}</td>
-                    <td className="font-mono text-xs">
-                      {selected.return_type === "PURCHASE_RETURN"
-                        ? ln.quantity
-                        : `${ln.accepted_qty} / ${ln.rejected_qty}`}
-                    </td>
-                    <td className="font-mono text-xs">{ln.unit_price_snapshot ?? "—"}</td>
-                    <td className="font-mono text-xs">{ln.ledger_entry_id ?? "—"}</td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-lines sp-return-lines" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">{selected.return_type === "PURCHASE_RETURN" ? "Qty" : "Accepted / Rejected"}</th>
+                    <th role="columnheader" className="sp-num-cell">Price Snapshot</th>
+                    <th role="columnheader">Ledger Ref</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {selected.lines.map((ln) => (
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-product"><span className="sp-mono-code">{ln.product_sku}</span> — <strong>{ln.product_name}</strong></td>
+                      <td
+                        className="sp-num-cell sp-line-ordered sp-rule-left"
+                        data-label={selected.return_type === "PURCHASE_RETURN" ? "Qty" : "Accepted / Rejected"}
+                      >
+                        {selected.return_type === "PURCHASE_RETURN"
+                          ? ln.quantity
+                          : `${ln.accepted_qty} / ${ln.rejected_qty}`}
+                      </td>
+                      <td role="cell" className="sp-num-cell sp-line-price" data-label="Price Snapshot">{ln.unit_price_snapshot ?? "—"}</td>
+                      <td role="cell" className="sp-line-ref" data-label="Ledger Ref"><span className="sp-mono-code">{ln.ledger_entry_id ?? "—"}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </Dialog>

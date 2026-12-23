@@ -203,7 +203,7 @@ export function getMovementTypeMeta(type: MovementType): {
               : type === "PURCHASE_RETURN"
                 ? "Purchase Return"
                 : "Sales Issue",
-        variant: "danger",
+        variant: "neutral",
       };
     case "REVERSAL":
       return { label: "Reversal", variant: "warning" };

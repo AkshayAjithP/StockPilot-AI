@@ -8,11 +8,13 @@ import {
 import { listCompaniesRequest } from "../api/companies";
 import { listWarehousesRequest } from "../api/warehouses";
 import {
+  ActionText,
   Alert,
   Button,
   Card,
-  DataTable,
+  DateTimeText,
   Dialog,
+  EmailText,
   EmptyState,
   FilterBar,
   FormField,
@@ -147,14 +149,14 @@ export function AuditLogsPage() {
 
   if (isStaff) {
     return (
-      <div className="space-y-6">
+      <div className="sp-inventory-stack">
         <PageHeader
           title="Audit Logs"
           subtitle="Immutable security and operational activity log."
         />
-        <Card>
+        <Card padding="none">
           <EmptyState
-            icon={<ShieldAlert className="h-6 w-6" />}
+            icon={<ShieldAlert size={22} />}
             title="Access restricted"
             description="Warehouse Staff accounts do not have permission to view audit logs."
           />
@@ -164,7 +166,7 @@ export function AuditLogsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="sp-inventory-stack">
       <PageHeader
         title="Audit Logs"
         subtitle={
@@ -176,7 +178,7 @@ export function AuditLogsPage() {
         }
         actions={
           <Button variant="secondary" onClick={loadEvents} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
             Refresh
           </Button>
         }
@@ -184,199 +186,215 @@ export function AuditLogsPage() {
 
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <Card>
-        <div className="space-y-4">
-          <FilterBar>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <FormField label="Search">
-                <Input
-                  placeholder="Actor, action, entity..."
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </FormField>
-              <FormField label="Action">
-                <Input
-                  placeholder="e.g. auth.login.succeeded"
-                  value={action}
-                  onChange={(e) => {
-                    setAction(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </FormField>
-              <FormField label="Entity Type">
+      <Card padding="none" className="sp-list-panel">
+        <FilterBar>
+          <div className="grid grid-cols-1 gap-3">
+            <FormField label="Search" htmlFor="audit-search">
+              <Input
+                id="audit-search"
+                placeholder="Actor, action, entity..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </FormField>
+            <FormField label="Action" htmlFor="audit-action">
+              <Input
+                id="audit-action"
+                placeholder="e.g. auth.login.succeeded"
+                value={action}
+                onChange={(e) => {
+                  setAction(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </FormField>
+            <FormField label="Entity Type" htmlFor="audit-entity-type">
+              <Select
+                id="audit-entity-type"
+                value={entityType}
+                onChange={(e) => {
+                  setEntityType(e.target.value);
+                  setPage(1);
+                }}
+              >
+                {ENTITY_TYPES.map((et) => (
+                  <option key={et || "all"} value={et}>
+                    {et || "All entities"}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Outcome" htmlFor="audit-outcome">
+              <Select
+                id="audit-outcome"
+                value={outcome}
+                onChange={(e) => {
+                  setOutcome(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All outcomes</option>
+                <option value="SUCCESS">Success</option>
+                <option value="FAILURE">Failure</option>
+              </Select>
+            </FormField>
+
+            {isSuperAdmin && (
+              <FormField label="Company" htmlFor="audit-company">
                 <Select
-                  value={entityType}
+                  id="audit-company"
+                  value={companyId}
                   onChange={(e) => {
-                    setEntityType(e.target.value);
+                    setCompanyId(e.target.value);
                     setPage(1);
                   }}
                 >
-                  {ENTITY_TYPES.map((et) => (
-                    <option key={et || "all"} value={et}>
-                      {et || "All entities"}
+                  <option value="">All companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
                     </option>
                   ))}
                 </Select>
               </FormField>
-              <FormField label="Outcome">
-                <Select
-                  value={outcome}
-                  onChange={(e) => {
-                    setOutcome(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All outcomes</option>
-                  <option value="SUCCESS">Success</option>
-                  <option value="FAILURE">Failure</option>
-                </Select>
-              </FormField>
+            )}
 
-              {isSuperAdmin && (
-                <FormField label="Company">
-                  <Select
-                    value={companyId}
-                    onChange={(e) => {
-                      setCompanyId(e.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">All companies</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-              )}
+            <FormField label="Warehouse" htmlFor="audit-warehouse">
+              <Select
+                id="audit-warehouse"
+                value={warehouseId}
+                onChange={(e) => {
+                  setWarehouseId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All warehouses</option>
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-              <FormField label="Warehouse">
-                <Select
-                  value={warehouseId}
-                  onChange={(e) => {
-                    setWarehouseId(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All warehouses</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <FormField label="Start Date" htmlFor="audit-start-date">
+              <Input
+                id="audit-start-date"
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </FormField>
 
-              <FormField label="Start Date">
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </FormField>
+            <FormField label="End Date" htmlFor="audit-end-date">
+              <Input
+                id="audit-end-date"
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </FormField>
+          </div>
 
-              <FormField label="End Date">
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => {
-                    setEndDate(e.target.value);
-                    setPage(1);
-                  }}
-                />
-              </FormField>
-            </div>
+          <div className="sp-report-reset">
+            <Button variant="secondary" onClick={handleClearFilters}>
+              Clear Filters
+            </Button>
+          </div>
+        </FilterBar>
 
-            <div className="mt-3 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={handleClearFilters}>
-                Clear Filters
-              </Button>
-            </div>
-          </FilterBar>
-
-          {loading ? (
-            <TableSkeleton rows={6} columns={6} />
-          ) : !data || data.items.length === 0 ? (
-            <EmptyState
-              icon={<ScrollText className="h-6 w-6" />}
-              title="No audit events found"
-              description="Try adjusting your filters or wait for new activity to be recorded."
-            />
-          ) : (
-            <>
-              <DataTable>
-                <thead>
-                  <tr>
-                    <th>Timestamp</th>
-                    <th>Actor</th>
-                    <th>Action</th>
-                    <th>Entity</th>
-                    <th>Outcome</th>
-                    <th className="text-right">Details</th>
+        {loading ? (
+          <TableSkeleton rows={6} columns={6} />
+        ) : !data || data.items.length === 0 ? (
+          <EmptyState
+            icon={<ScrollText size={22} />}
+            title="No audit events found"
+            description="Try adjusting your filters or wait for new activity to be recorded."
+          />
+        ) : (
+          <>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-audit-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Timestamp</th>
+                    <th role="columnheader">Actor</th>
+                    <th role="columnheader">Action</th>
+                    <th role="columnheader">Entity</th>
+                    <th role="columnheader">Outcome</th>
+                    <th role="columnheader" className="text-right">Details</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="whitespace-nowrap text-xs text-slate-600">
-                        {formatDateTime(item.occurred_at)}
+                    <tr role="row" key={item.id}>
+                      <td role="cell" className="sp-audit-time" data-label="Timestamp">
+                        <DateTimeText text={formatDateTime(item.occurred_at)} />
                       </td>
-                      <td>
-                        <div className="text-sm font-medium text-slate-900">
-                          {item.actor_email_snapshot ?? "System"}
-                        </div>
+                      <td role="cell" className="sp-audit-actor" data-label="Actor">
+                        <strong>
+                          <EmailText email={item.actor_email_snapshot ?? "System"} />
+                        </strong>
                         {item.actor_role_snapshot && (
-                          <div className="text-xs text-slate-500">
+                          <div className="sp-doc-meta">
                             {item.actor_role_snapshot}
                           </div>
                         )}
                       </td>
-                      <td className="font-mono text-xs text-slate-800">{item.action}</td>
-                      <td>
-                        <div className="text-sm text-slate-800">
-                          {item.entity_label ?? item.entity_type}
-                        </div>
-                        <div className="text-xs text-slate-500">{item.entity_type}</div>
+                      <td role="cell" className="sp-rec-lead sp-audit-action">
+                        <ActionText action={item.action} />
                       </td>
-                      <td>
+                      <td role="cell" className="sp-audit-entity" data-label="Entity">
+                        <div>
+                          {item.entity_label?.includes("@") ? (
+                            <EmailText email={item.entity_label} />
+                          ) : (
+                            item.entity_label ?? item.entity_type
+                          )}
+                        </div>
+                        <div className="sp-doc-meta">{item.entity_type}</div>
+                      </td>
+                      <td role="cell" className="sp-rec-mark">
                         <StatusBadge
                           variant={item.outcome === "SUCCESS" ? "success" : "danger"}
                         >
                           {item.outcome}
                         </StatusBadge>
                       </td>
-                      <td className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedEvent(item)}
-                        >
-                          View
-                        </Button>
+                      <td role="cell" className="sp-doc-actions">
+                        <div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedEvent(item)}
+                          >
+                            View
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
-              </DataTable>
+              </table>
+            </div>
 
-              <Pagination
-                page={data.page}
-                pageSize={data.page_size}
-                totalItems={data.total}
-                onPageChange={setPage}
-              />
-            </>
-          )}
-        </div>
+            <Pagination
+              page={data.page}
+              pageSize={data.page_size}
+              totalItems={data.total}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </Card>
 
       <Dialog
@@ -387,78 +405,80 @@ export function AuditLogsPage() {
         size="lg"
       >
         {selectedEvent && (
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sp-doc">
+            <dl className="sp-doc-details">
               <div>
-                <div className="text-xs font-medium text-slate-500">Action</div>
-                <div className="font-mono text-slate-900">{selectedEvent.action}</div>
+                <dt>Action</dt>
+                <dd className="sp-mono-code">{selectedEvent.action}</dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Outcome</div>
-                <StatusBadge
-                  variant={selectedEvent.outcome === "SUCCESS" ? "success" : "danger"}
-                >
-                  {selectedEvent.outcome}
-                </StatusBadge>
+                <dt>Outcome</dt>
+                <dd>
+                  <StatusBadge
+                    variant={selectedEvent.outcome === "SUCCESS" ? "success" : "danger"}
+                  >
+                    {selectedEvent.outcome}
+                  </StatusBadge>
+                </dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Occurred At</div>
-                <div className="text-slate-900">
+                <dt>Occurred At</dt>
+                <dd>
                   {formatDateTime(selectedEvent.occurred_at)}
-                </div>
+                </dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Source</div>
-                <div className="text-slate-900">{selectedEvent.source}</div>
+                <dt>Source</dt>
+                <dd>{selectedEvent.source}</dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Actor</div>
-                <div className="text-slate-900">
+                <dt>Actor</dt>
+                <dd>
                   {selectedEvent.actor_email_snapshot ?? "System"}
                   {selectedEvent.actor_role_snapshot
                     ? ` (${selectedEvent.actor_role_snapshot})`
                     : ""}
-                </div>
+                </dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Company</div>
-                <div className="text-slate-900">
+                <dt>Company</dt>
+                <dd>
                   {selectedEvent.company_name_snapshot ??
                     selectedEvent.company_id ??
                     "Platform"}
-                </div>
+                </dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Entity</div>
-                <div className="text-slate-900">
+                <dt>Entity</dt>
+                <dd>
                   {selectedEvent.entity_type}
                   {selectedEvent.entity_label ? ` — ${selectedEvent.entity_label}` : ""}
-                </div>
+                </dd>
               </div>
               <div>
-                <div className="text-xs font-medium text-slate-500">Correlation ID</div>
-                <div className="font-mono text-xs text-slate-900">
+                <dt>Correlation ID</dt>
+                <dd className="sp-mono-code">
                   {selectedEvent.request_id ?? "—"}
-                </div>
+                </dd>
               </div>
-            </div>
+            </dl>
 
             {Object.keys(selectedEvent.changes_json || {}).length > 0 && (
-              <div>
-                <div className="mb-1 text-xs font-medium text-slate-500">Changes</div>
-                <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-100">
+              <section>
+                <h4 className="sp-doc-heading">Changes</h4>
+                <pre className="sp-doc-raw">
                   {JSON.stringify(selectedEvent.changes_json, null, 2)}
                 </pre>
-              </div>
+              </section>
             )}
 
             {Object.keys(selectedEvent.metadata_json || {}).length > 0 && (
-              <div>
-                <div className="mb-1 text-xs font-medium text-slate-500">Metadata</div>
-                <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-100">
+              <section>
+                <h4 className="sp-doc-heading">Metadata</h4>
+                <pre className="sp-doc-raw">
                   {JSON.stringify(selectedEvent.metadata_json, null, 2)}
                 </pre>
-              </div>
+              </section>
             )}
           </div>
         )}

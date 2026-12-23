@@ -368,50 +368,33 @@ export function StockAdjustmentDialog({
               </FormField>
             )}
 
-            <div className="sp-form-grid">
-              <FormField
-                label="Warehouse"
-                htmlFor="adj-warehouse"
-                required
-                error={errors.warehouseId}
+            <FormField
+              label="Warehouse"
+              htmlFor="adj-warehouse"
+              required
+              error={errors.warehouseId}
+            >
+              <Select
+                id="adj-warehouse"
+                value={warehouseId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+                disabled={Boolean(initialItem) || (isSuperAdmin && !companyId)}
+                hasError={Boolean(errors.warehouseId)}
               >
-                <Select
-                  id="adj-warehouse"
-                  value={warehouseId}
-                  onChange={(e) => setWarehouseId(e.target.value)}
-                  disabled={Boolean(initialItem) || (isSuperAdmin && !companyId)}
-                  hasError={Boolean(errors.warehouseId)}
-                >
-                  <option value="">Select active warehouse</option>
-                  {activeWarehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
+                <option value="">Select active warehouse</option>
+                {activeWarehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.code})
+                  </option>
+                ))}
+                {initialItem &&
+                  !activeWarehouses.some((w) => w.id === initialItem.warehouse_id) && (
+                    <option value={initialItem.warehouse_id}>
+                      {initialItem.warehouse.name} ({initialItem.warehouse.code})
                     </option>
-                  ))}
-                  {initialItem &&
-                    !activeWarehouses.some((w) => w.id === initialItem.warehouse_id) && (
-                      <option value={initialItem.warehouse_id}>
-                        {initialItem.warehouse.name} ({initialItem.warehouse.code})
-                      </option>
-                    )}
-                </Select>
-              </FormField>
-
-              <FormField
-                label="Transaction Date"
-                htmlFor="adj-date"
-                required
-                error={errors.transactionDate}
-              >
-                <Input
-                  id="adj-date"
-                  type="date"
-                  value={transactionDate}
-                  onChange={(e) => setTransactionDate(e.target.value)}
-                  hasError={Boolean(errors.transactionDate)}
-                />
-              </FormField>
-            </div>
+                  )}
+              </Select>
+            </FormField>
 
             <FormField
               label="Product"
@@ -506,21 +489,6 @@ export function StockAdjustmentDialog({
               </FormField>
             </div>
 
-            <FormField
-              label="Remarks"
-              htmlFor="adj-remarks"
-              optional
-              hint="Include count sheet ID, incident note, or justification."
-            >
-              <Textarea
-                id="adj-remarks"
-                rows={2}
-                placeholder="Reason details for audit trail…"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-              />
-            </FormField>
-
             {(currentBalance || isLoadingBalance) && (
               <div className="sp-preview-box">
                 <div className="sp-preview-title">Balance Preview (Estimated)</div>
@@ -536,14 +504,14 @@ export function StockAdjustmentDialog({
                       </span>
                     </div>
                     {preview?.result !== null && preview?.result !== undefined && (
-                      <div className="sp-preview-flow" style={{ marginTop: "var(--space-1)" }}>
+                      <div className="sp-preview-flow">
                         <span>
                           {formatQty(currentBalance.onHand)} {shortUnit}
                         </span>
                         <ArrowRight size={14} aria-hidden="true" />
                         <span
                           className={
-                            adjustmentType === "INCREASE" ? "sp-qty-pos" : "sp-qty-neg"
+                            adjustmentType === "INCREASE" ? "sp-qty-pos" : "sp-qty-out"
                           }
                         >
                           {adjustmentType === "INCREASE" ? "+" : "−"}
@@ -566,6 +534,38 @@ export function StockAdjustmentDialog({
                 ) : null}
               </div>
             )}
+
+            <div className="sp-form-grid">
+              <FormField
+                label="Transaction Date"
+                htmlFor="adj-date"
+                required
+                error={errors.transactionDate}
+              >
+                <Input
+                  id="adj-date"
+                  type="date"
+                  value={transactionDate}
+                  onChange={(e) => setTransactionDate(e.target.value)}
+                  hasError={Boolean(errors.transactionDate)}
+                />
+              </FormField>
+            </div>
+
+            <FormField
+              label="Remarks"
+              htmlFor="adj-remarks"
+              optional
+              hint="Include count sheet ID, incident note, or justification."
+            >
+              <Textarea
+                id="adj-remarks"
+                rows={2}
+                placeholder="Reason details for audit trail…"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+              />
+            </FormField>
           </form>
         ) : (
           <div className="sp-preview-box">
@@ -582,11 +582,11 @@ export function StockAdjustmentDialog({
                 {selectedProduct?.name} ({selectedProduct?.sku})
               </strong>
             </div>
-            <div className="sp-preview-row">
+            <div className="sp-preview-row is-effect">
               <span>Adjustment</span>
               <strong
                 className={
-                  adjustmentType === "INCREASE" ? "sp-qty-pos" : "sp-qty-neg"
+                  adjustmentType === "INCREASE" ? "sp-qty-pos" : "sp-qty-out"
                 }
               >
                 {adjustmentType === "INCREASE" ? "+" : "−"}
@@ -594,7 +594,7 @@ export function StockAdjustmentDialog({
               </strong>
             </div>
             {preview?.result !== null && preview?.result !== undefined && currentBalance && (
-              <div className="sp-preview-row">
+              <div className="sp-preview-row is-effect">
                 <span>Resulting On-Hand (Preview)</span>
                 <span className="sp-num-cell">
                   {formatQty(currentBalance.onHand)} →{" "}

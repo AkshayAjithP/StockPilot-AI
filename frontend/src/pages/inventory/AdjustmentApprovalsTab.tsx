@@ -12,8 +12,8 @@ import {
   Alert,
   Button,
   Card,
+  CardHeader,
   ConfirmDialog,
-  DataTable,
   Dialog,
   EmptyState,
   FilterBar,
@@ -34,6 +34,7 @@ import type {
 } from "../../types/adjustmentRequests";
 import type { Product } from "../../types/products";
 import type { Warehouse } from "../../types/warehouses";
+import { formatReasonCode } from "../../utils/inventoryFormat";
 
 interface AdjustmentApprovalsTabProps {
   warehouses: Warehouse[];
@@ -215,29 +216,31 @@ export function AdjustmentApprovalsTab({
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">Stock Adjustment Approval Queue</h3>
-            <p className="text-xs text-slate-500">
-              Submitted requests do not modify stock until reviewed and approved by another authorized user.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={loadRequests} disabled={loading}>
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-              Refresh
-            </Button>
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} aria-hidden="true" />
-              Request Adjustment
-            </Button>
-          </div>
-        </div>
+    <div className="sp-inventory-stack">
+      <Card padding="none" className="sp-list-panel">
+        <CardHeader
+          title="Stock Adjustment Approval Queue"
+          description="Submitted requests do not modify stock until reviewed and approved by another authorized user."
+          action={
+            <div className="sp-doc-buttons">
+                <Button variant="secondary" size="sm" onClick={loadRequests} disabled={loading}>
+                  <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                  Refresh
+                </Button>
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus size={14} aria-hidden="true" />
+                  Request Adjustment
+                </Button>
+            </div>
+          }
+        />
 
-        {feedback && <Alert variant="success">{feedback}</Alert>}
-        {error && <Alert variant="danger">{error}</Alert>}
+        {(feedback || error) && (
+          <div className="sp-list-note sp-inventory-stack">
+            {feedback && <Alert variant="success">{feedback}</Alert>}
+            {error && <Alert variant="danger">{error}</Alert>}
+          </div>
+        )}
 
         <FilterBar>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -295,90 +298,96 @@ export function AdjustmentApprovalsTab({
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Request #</th>
-                  <th>Product</th>
-                  <th>Warehouse</th>
-                  <th>Change</th>
-                  <th>Expected After</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => {
-                  const isPending = item.status === "PENDING_APPROVAL";
-                  const isOwn = item.requested_by.id === user?.id;
-                  const canApproveThis = isPending && isApprover && !isOwn;
-                  const canRejectThis = isPending && isApprover;
-                  const canCancelThis = isPending && (isOwn || isApprover);
-                  return (
-                    <tr key={item.id}>
-                      <td className="font-mono text-xs">{item.request_number}</td>
-                      <td>
-                        <div className="font-medium text-sm">{item.product.name}</div>
-                        <div className="text-xs text-slate-500">{item.product.sku}</div>
-                      </td>
-                      <td>{item.warehouse.code}</td>
-                      <td className="font-mono text-xs">
-                        {item.adjustment_type === "INCREASE" ? `+${item.quantity}` : `-${item.quantity}`}
-                      </td>
-                      <td className="font-mono text-xs">{item.expected_on_hand_after}</td>
-                      <td>
-                        <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
-                          {item.status.replace("_", " ")}
-                        </StatusBadge>
-                      </td>
-                      <td className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>
-                            View
-                          </Button>
-                          {canApproveThis && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={decisionBusy}
-                              onClick={() => setApproveTarget(item)}
-                            >
-                              <Check size={14} aria-hidden="true" />
-                              Approve
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-approval-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Request #</th>
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader" className="sp-num-cell">Change</th>
+                    <th role="columnheader" className="sp-num-cell">Expected After</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader">Actions</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {data.items.map((item) => {
+                    const isPending = item.status === "PENDING_APPROVAL";
+                    const isOwn = item.requested_by.id === user?.id;
+                    const canApproveThis = isPending && isApprover && !isOwn;
+                    const canRejectThis = isPending && isApprover;
+                    const canCancelThis = isPending && (isOwn || isApprover);
+                    return (
+                      <tr role="row" key={item.id}>
+                        <td role="cell" className="sp-rec-lead sp-rec-long"><strong className="sp-mono-code">{item.request_number}</strong></td>
+                        <td role="cell" className="sp-doc-party" data-label="Product">
+                          <strong>{item.product.name}</strong>
+                          <div className="sp-mono-code">{item.product.sku}</div>
+                        </td>
+                        <td role="cell" className="sp-mono-code sp-approval-site" data-label="Warehouse">{item.warehouse.code}</td>
+                        <td role="cell" className="sp-num-cell sp-approval-change" data-label="Change">
+                          <strong className={item.adjustment_type === "INCREASE" ? "sp-qty-pos" : "sp-qty-out"}>
+                            {item.adjustment_type === "INCREASE" ? `+${item.quantity}` : `-${item.quantity}`}
+                          </strong>
+                          <div className="sp-doc-meta">{formatReasonCode(item.reason_code)}</div>
+                          <div className="sp-doc-meta">{item.requested_by.full_name}</div>
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-approval-after" data-label="Expected After">{item.expected_on_hand_after}</td>
+                        <td role="cell" className="sp-rec-mark">
+                          <StatusBadge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>
+                            {item.status.replace("_", " ")}
+                          </StatusBadge>
+                        </td>
+                        <td role="cell" className="sp-doc-actions">
+                          <div>
+                            <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>
+                              View
                             </Button>
-                          )}
-                          {canRejectThis && (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              disabled={decisionBusy}
-                              onClick={() => {
-                                setRejectTarget(item);
-                                setRejectReason("");
-                                setRejectError(null);
-                              }}
-                            >
-                              <X size={14} aria-hidden="true" />
-                              Reject
-                            </Button>
-                          )}
-                          {canCancelThis && !canRejectThis && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={decisionBusy}
-                              onClick={() => setCancelTarget(item)}
-                            >
-                              Cancel
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
+                            {canApproveThis && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={decisionBusy}
+                                onClick={() => setApproveTarget(item)}
+                              >
+                                <Check size={14} aria-hidden="true" />
+                                Approve
+                              </Button>
+                            )}
+                            {canRejectThis && (
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                disabled={decisionBusy}
+                                onClick={() => {
+                                  setRejectTarget(item);
+                                  setRejectReason("");
+                                  setRejectError(null);
+                                }}
+                              >
+                                <X size={14} aria-hidden="true" />
+                                Reject
+                              </Button>
+                            )}
+                            {canCancelThis && !canRejectThis && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={decisionBusy}
+                                onClick={() => setCancelTarget(item)}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={data.page}
@@ -397,7 +406,7 @@ export function AdjustmentApprovalsTab({
         title="Request Stock Adjustment"
         description="Submitting a request does not alter inventory. An authorized approver must review it."
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
+        <form onSubmit={handleCreateSubmit} className="sp-form-stack">
           {formError && <Alert variant="danger">{formError}</Alert>}
           <FormField label="Warehouse" required>
             <Select value={formWhId} onChange={(e) => setFormWhId(e.target.value)}>
@@ -419,7 +428,7 @@ export function AdjustmentApprovalsTab({
               ))}
             </Select>
           </FormField>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sp-form-grid">
             <FormField label="Adjustment Type" required>
               <Select
                 value={formType}
@@ -460,7 +469,7 @@ export function AdjustmentApprovalsTab({
               onChange={(e) => setFormNotes(e.target.value)}
             />
           </FormField>
-          <div className="flex justify-end gap-2">
+          <div className="sp-form-actions">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
@@ -480,63 +489,77 @@ export function AdjustmentApprovalsTab({
         size="lg"
       >
         {selected && (
-          <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <div className="text-xs text-slate-500">Product</div>
-              <div>{selected.product.sku} — {selected.product.name}</div>
+          <div className="sp-doc">
+            <div className="sp-doc-header">
+              <div className="sp-doc-bar">
+                <div className="sp-doc-facts">
+                  <span>Status</span>
+                  <StatusBadge variant={STATUS_VARIANTS[selected.status] ?? "neutral"}>
+                    {selected.status.replace("_", " ")}
+                  </StatusBadge>
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs text-slate-500">Warehouse</div>
-              <div>{selected.warehouse.code} — {selected.warehouse.name}</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">System On-Hand (at submission)</div>
-              <div className="font-mono">{selected.system_on_hand_at_request}</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Requested Delta</div>
-              <div className="font-mono">{selected.quantity_delta}</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Expected Resulting On-Hand</div>
-              <div className="font-mono">{selected.expected_on_hand_after}</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Status</div>
-              <StatusBadge variant={STATUS_VARIANTS[selected.status] ?? "neutral"}>
-                {selected.status.replace("_", " ")}
-              </StatusBadge>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Requested By</div>
-              <div>{selected.requested_by.full_name} ({selected.requested_by.email})</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Reviewed By</div>
+            <dl className="sp-stock-figures">
               <div>
-                {selected.reviewed_by
-                  ? `${selected.reviewed_by.full_name} (${selected.reviewed_by.email})`
-                  : "Pending"}
+                <dt>System On-Hand (at submission)</dt>
+                <dd>{selected.system_on_hand_at_request}</dd>
               </div>
-            </div>
-            {selected.notes && (
-              <div className="sm:col-span-2">
-                <div className="text-xs text-slate-500">Request Notes</div>
-                <div>{selected.notes}</div>
+              <div>
+                <dt>Requested Delta</dt>
+                <dd className={selected.adjustment_type === "INCREASE" ? "sp-qty-pos" : "sp-qty-out"}>
+                  {selected.quantity_delta}
+                </dd>
               </div>
-            )}
-            {selected.decision_notes && (
-              <div className="sm:col-span-2">
-                <div className="text-xs text-slate-500">Decision Notes</div>
-                <div>{selected.decision_notes}</div>
+              <div className="is-lead">
+                <dt>Expected Resulting On-Hand</dt>
+                <dd>{selected.expected_on_hand_after}</dd>
               </div>
-            )}
-            {selected.ledger_entry_id && (
-              <div className="sm:col-span-2">
-                <div className="text-xs text-slate-500">Stock Ledger Entry ID</div>
-                <div className="font-mono text-xs">{selected.ledger_entry_id}</div>
+            </dl>
+            <dl className="sp-doc-details">
+              <div>
+                <dt>Reason</dt>
+                <dd>{formatReasonCode(selected.reason_code)}</dd>
               </div>
-            )}
+              <div>
+                <dt>Requested By</dt>
+                <dd>{selected.requested_by.full_name} ({selected.requested_by.email})</dd>
+              </div>
+              {selected.notes && (
+                <div className="is-wide">
+                  <dt>Request Notes</dt>
+                  <dd>{selected.notes}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Product</dt>
+                <dd>{selected.product.sku} — {selected.product.name}</dd>
+              </div>
+              <div>
+                <dt>Warehouse</dt>
+                <dd>{selected.warehouse.code} — {selected.warehouse.name}</dd>
+              </div>
+              <div className="is-wide">
+                <dt>Reviewed By</dt>
+                <dd>
+                  {selected.reviewed_by
+                    ? `${selected.reviewed_by.full_name} (${selected.reviewed_by.email})`
+                    : "Pending"}
+                </dd>
+              </div>
+              {selected.decision_notes && (
+                <div className="is-wide">
+                  <dt>Decision Notes</dt>
+                  <dd>{selected.decision_notes}</dd>
+                </div>
+              )}
+              {selected.ledger_entry_id && (
+                <div className="is-wide">
+                  <dt>Stock Ledger Entry ID</dt>
+                  <dd className="sp-mono-code">{selected.ledger_entry_id}</dd>
+                </div>
+              )}
+            </dl>
           </div>
         )}
       </Dialog>
@@ -562,7 +585,7 @@ export function AdjustmentApprovalsTab({
         title="Reject Adjustment Request"
         description={rejectTarget?.request_number}
       >
-        <form onSubmit={handleRejectSubmit} className="space-y-4">
+        <form onSubmit={handleRejectSubmit} className="sp-form-stack">
           {rejectError && <Alert variant="danger">{rejectError}</Alert>}
           <FormField label="Rejection Reason" required>
             <Textarea
@@ -572,7 +595,7 @@ export function AdjustmentApprovalsTab({
               onChange={(e) => setRejectReason(e.target.value)}
             />
           </FormField>
-          <div className="flex justify-end gap-2">
+          <div className="sp-form-actions">
             <Button type="button" variant="secondary" onClick={() => setRejectTarget(null)}>
               Cancel
             </Button>

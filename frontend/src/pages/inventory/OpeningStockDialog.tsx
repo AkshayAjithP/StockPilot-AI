@@ -260,44 +260,27 @@ export function OpeningStockDialog({
               </FormField>
             )}
 
-            <div className="sp-form-grid">
-              <FormField
-                label="Warehouse"
-                htmlFor="opening-warehouse"
-                required
-                error={errors.warehouseId}
+            <FormField
+              label="Warehouse"
+              htmlFor="opening-warehouse"
+              required
+              error={errors.warehouseId}
+            >
+              <Select
+                id="opening-warehouse"
+                value={warehouseId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+                disabled={isSuperAdmin && !companyId}
+                hasError={Boolean(errors.warehouseId)}
               >
-                <Select
-                  id="opening-warehouse"
-                  value={warehouseId}
-                  onChange={(e) => setWarehouseId(e.target.value)}
-                  disabled={isSuperAdmin && !companyId}
-                  hasError={Boolean(errors.warehouseId)}
-                >
-                  <option value="">Select active warehouse</option>
-                  {activeWarehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-
-              <FormField
-                label="Transaction Date"
-                htmlFor="opening-date"
-                required
-                error={errors.transactionDate}
-              >
-                <Input
-                  id="opening-date"
-                  type="date"
-                  value={transactionDate}
-                  onChange={(e) => setTransactionDate(e.target.value)}
-                  hasError={Boolean(errors.transactionDate)}
-                />
-              </FormField>
-            </div>
+                <option value="">Select active warehouse</option>
+                {activeWarehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.code})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
             <FormField
               label="Product"
@@ -322,42 +305,44 @@ export function OpeningStockDialog({
               />
             </FormField>
 
-            <FormField
-              label={
-                selectedProduct
-                  ? `Opening Quantity (${shortUnit})`
-                  : "Opening Quantity"
-              }
-              htmlFor="opening-qty"
-              required
-              hint="Must be greater than 0 (up to 4 decimal places). One-time entry per warehouse-product pair."
-              error={errors.quantity}
-            >
-              <Input
-                id="opening-qty"
-                type="text"
-                inputMode="decimal"
-                placeholder="e.g. 100 or 25.5"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                hasError={Boolean(errors.quantity)}
-              />
-            </FormField>
+            <div className="sp-form-grid">
+              <FormField
+                label={
+                  selectedProduct
+                    ? `Opening Quantity (${shortUnit})`
+                    : "Opening Quantity"
+                }
+                htmlFor="opening-qty"
+                required
+                hint="Must be greater than 0 (up to 4 decimal places). One-time entry per warehouse-product pair."
+                error={errors.quantity}
+              >
+                <Input
+                  id="opening-qty"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 100 or 25.5"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  hasError={Boolean(errors.quantity)}
+                />
+              </FormField>
 
-            <FormField
-              label="Remarks"
-              htmlFor="opening-remarks"
-              optional
-              hint="Reference count sheet or migration note."
-            >
-              <Textarea
-                id="opening-remarks"
-                rows={2}
-                placeholder="Initial warehouse stock count…"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-              />
-            </FormField>
+              <FormField
+                label="Transaction Date"
+                htmlFor="opening-date"
+                required
+                error={errors.transactionDate}
+              >
+                <Input
+                  id="opening-date"
+                  type="date"
+                  value={transactionDate}
+                  onChange={(e) => setTransactionDate(e.target.value)}
+                  hasError={Boolean(errors.transactionDate)}
+                />
+              </FormField>
+            </div>
 
             {selectedProduct && isPositiveDecimal(quantity) && (
               <div className="sp-preview-box">
@@ -375,6 +360,21 @@ export function OpeningStockDialog({
                 </div>
               </div>
             )}
+
+            <FormField
+              label="Remarks"
+              htmlFor="opening-remarks"
+              optional
+              hint="Reference count sheet or migration note."
+            >
+              <Textarea
+                id="opening-remarks"
+                rows={2}
+                placeholder="Initial warehouse stock count…"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+              />
+            </FormField>
           </form>
         ) : (
           <div className="sp-preview-box">
@@ -391,7 +391,7 @@ export function OpeningStockDialog({
                 {selectedProduct?.name} ({selectedProduct?.sku})
               </strong>
             </div>
-            <div className="sp-preview-row">
+            <div className="sp-preview-row is-effect">
               <span>Opening Quantity</span>
               <strong className="sp-qty-pos">
                 +{formatQty(quantity)} {shortUnit}
@@ -407,7 +407,7 @@ export function OpeningStockDialog({
                 <span>{remarks.trim()}</span>
               </div>
             )}
-            <div className="sp-inline-note" style={{ marginTop: "var(--space-1)" }}>
+            <div className="sp-inline-note">
               Opening stock can only be recorded once per product-warehouse pair before any other movement. Future corrections use Stock Adjustment.
             </div>
           </div>

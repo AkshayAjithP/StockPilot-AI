@@ -3,12 +3,12 @@ import {
   Alert,
   Button,
   Card,
-  DataTable,
   EmptyState,
   FilterBar,
   Pagination,
   Select,
   StatusBadge,
+  StockLevelBar,
   TableSkeleton,
 } from "../../components/ui";
 import type { Category } from "../../types/categories";
@@ -85,7 +85,7 @@ export function InventoryListingTab({
     <div className="sp-inventory-stack">
       {loadError && (
         <Alert variant="danger">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
+          <div className="sp-alert-row">
             <span>{loadError}</span>
             <Button variant="secondary" size="sm" onClick={onRetry}>
               <RefreshCw size={14} />
@@ -95,7 +95,7 @@ export function InventoryListingTab({
         </Alert>
       )}
 
-      <Card padding="none" ariaLabel="Inventory stock listing">
+      <Card padding="none" className="sp-list-panel" ariaLabel="Inventory stock listing">
         <FilterBar
           searchValue={filters.search ?? ""}
           onSearchChange={(value) => onFiltersChange({ search: value, page: 1 })}
@@ -204,106 +204,109 @@ export function InventoryListingTab({
           />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>SKU</th>
-                  <th>Category</th>
-                  <th>Warehouse</th>
-                  <th style={{ textAlign: "right" }}>On-Hand</th>
-                  <th style={{ textAlign: "right" }}>Reserved</th>
-                  <th style={{ textAlign: "right" }}>Available</th>
-                  <th style={{ textAlign: "right" }}>Incoming</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: "right" }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const statusMeta = getStockStatusMeta(item.stock_status);
-                  const unit = formatShortUom(item.product.unit_of_measure);
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div style={{ fontWeight: "var(--font-medium)" }}>
-                          {item.product.name}
-                        </div>
-                        <div className="sp-field-hint">{item.product.unit_of_measure}</div>
-                      </td>
-                      <td>
-                        <span className="sp-mono-code">{item.product.sku}</span>
-                      </td>
-                      <td>{item.product.category_name ?? "—"}</td>
-                      <td>
-                        <div>{item.warehouse.name}</div>
-                        <div className="sp-mono-code">{item.warehouse.code}</div>
-                      </td>
-                      <td className="sp-num-cell">
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-table sp-stock-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">Product</th>
+                    <th role="columnheader">SKU</th>
+                    <th role="columnheader">Category</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader" className="sp-num-cell sp-rule-left">On-Hand</th>
+                    <th role="columnheader" className="sp-num-cell">Reserved</th>
+                    <th role="columnheader" className="sp-num-cell">Available</th>
+                    <th role="columnheader" className="sp-num-cell">Incoming</th>
+                    <th role="columnheader" className="sp-rule-left">Status</th>
+                    <th role="columnheader">Actions</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {items.map((item) => {
+                    const statusMeta = getStockStatusMeta(item.stock_status);
+                    const unit = formatShortUom(item.product.unit_of_measure);
+                    return (
+                      <tr role="row" key={item.id}>
+                        <td role="cell" className="sp-doc-party">
+                          <strong>
+                            {item.product.name}
+                          </strong>
+                          <div className="sp-doc-party-code">{item.product.unit_of_measure}</div>
+                        </td>
+                        <td role="cell" className="sp-stock-sku" data-label="SKU">
+                          <span className="sp-mono-code">{item.product.sku}</span>
+                        </td>
+                        <td role="cell" className="sp-stock-category" data-label="Category">{item.product.category_name ?? "—"}</td>
+                        <td role="cell" className="sp-doc-site" data-label="Warehouse">
+                          <div>{item.warehouse.name}</div>
+                          <div className="sp-mono-code">{item.warehouse.code}</div>
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-stock-onhand sp-rule-left" data-label="On-Hand">
                         {formatQty(item.on_hand_qty)} {unit}
-                      </td>
-                      <td className="sp-num-cell">
-                        {formatQty(item.reserved_qty)} {unit}
-                      </td>
-                      <td className="sp-num-cell">
-                        <strong>
-                          {formatQty(item.available_qty)} {unit}
-                        </strong>
-                      </td>
-                      <td className="sp-num-cell">
-                        {formatQty(item.incoming_qty)} {unit}
-                      </td>
-                      <td>
-                        <StatusBadge variant={statusMeta.variant} dot>
-                          {statusMeta.label}
-                        </StatusBadge>
-                      </td>
-                      <td>
-                        <div className="sp-table-actions">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onViewDetail(item)}
-                            title={
-                              canSetThreshold
-                                ? "View balance details and edit low-stock threshold"
-                                : "View balance details"
-                            }
-                          >
-                            <Eye size={14} />
-                            <span>Detail</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onViewLedger(item)}
-                          >
-                            <History size={14} />
-                            <span>Ledger</span>
-                          </Button>
-                          {canAdjust && (
+                        <StockLevelBar onHand={item.on_hand_qty} threshold={item.low_stock_threshold} />
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-stock-reserved" data-label="Reserved">
+                          {formatQty(item.reserved_qty)} {unit}
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-stock-available" data-label="Available">
+                          <strong>
+                            {formatQty(item.available_qty)} {unit}
+                          </strong>
+                        </td>
+                        <td role="cell" className="sp-num-cell sp-stock-incoming" data-label="Incoming">
+                          {formatQty(item.incoming_qty)} {unit}
+                        </td>
+                        <td role="cell" className="sp-doc-status sp-rule-left">
+                          <StatusBadge variant={statusMeta.variant} dot>
+                            {statusMeta.label}
+                          </StatusBadge>
+                        </td>
+                        <td role="cell" className="sp-doc-actions">
+                          <div>
                             <Button
-                              variant="secondary"
+                              variant="ghost"
                               size="sm"
-                              onClick={() => onAdjustItem(item)}
-                              disabled={!item.product.is_active || !item.warehouse.is_active}
+                              onClick={() => onViewDetail(item)}
                               title={
-                                !item.product.is_active || !item.warehouse.is_active
-                                  ? "Cannot adjust inactive product or warehouse"
-                                  : "Post a stock adjustment"
+                                canSetThreshold
+                                  ? "View balance details and edit low-stock threshold"
+                                  : "View balance details"
                               }
                             >
-                              <SlidersHorizontal size={14} />
-                              <span>Adjust</span>
+                              <Eye size={14} />
+                              <span>Detail</span>
                             </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onViewLedger(item)}
+                            >
+                              <History size={14} />
+                              <span>Ledger</span>
+                            </Button>
+                            {canAdjust && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => onAdjustItem(item)}
+                                disabled={!item.product.is_active || !item.warehouse.is_active}
+                                title={
+                                  !item.product.is_active || !item.warehouse.is_active
+                                    ? "Cannot adjust inactive product or warehouse"
+                                    : "Post a stock adjustment"
+                                }
+                              >
+                                <SlidersHorizontal size={14} />
+                                <span>Adjust</span>
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={page}

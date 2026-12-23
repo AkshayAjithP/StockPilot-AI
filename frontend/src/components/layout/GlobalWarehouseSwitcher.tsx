@@ -1,4 +1,4 @@
-import { Building2, Warehouse } from "lucide-react";
+import { Building2, ChevronDown, Warehouse } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useWarehouseContext } from "../../context/WarehouseContext";
 
@@ -20,8 +20,8 @@ export function GlobalWarehouseSwitcher() {
 
   if (error) {
     return (
-      <div className="sp-warehouse-pill text-red-600" title={error}>
-        <Warehouse size={14} aria-hidden="true" />
+      <div className="sp-warehouse-pill is-error" title={error}>
+        <Warehouse size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Warehouses unavailable</span>
       </div>
     );
@@ -31,24 +31,24 @@ export function GlobalWarehouseSwitcher() {
     const wh = warehouses[0];
     return (
       <div
-        className="sp-warehouse-pill"
+        className="sp-warehouse-pill is-locked"
         title="Assigned warehouse (read-only scope)"
         data-testid="locked-warehouse-pill"
       >
-        <Warehouse size={14} aria-hidden="true" />
+        <Warehouse size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>{wh ? `${wh.code} · ${wh.name}` : isLoading ? "Loading…" : "No warehouse"}</span>
       </div>
     );
   }
 
   return (
-    <div className="sp-scope flex items-center gap-2">
+    <div className="sp-scope">
       {isSuperAdmin && companies.length > 0 ? (
-        <label className="sp-warehouse-pill flex items-center gap-1.5">
-          <Building2 size={14} aria-hidden="true" />
+        <label className="sp-warehouse-pill">
+          <Building2 size={16} strokeWidth={1.75} aria-hidden="true" />
           <select
             aria-label="Global company filter"
-            className="bg-transparent text-xs outline-none cursor-pointer"
+            className="sp-scope-select"
             value={selectedCompanyId}
             onChange={(e) => setSelectedCompanyId(e.target.value)}
           >
@@ -59,14 +59,15 @@ export function GlobalWarehouseSwitcher() {
               </option>
             ))}
           </select>
+          <ChevronDown className="sp-scope-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
         </label>
       ) : null}
 
-      <label className="sp-warehouse-pill flex items-center gap-1.5">
-        <Warehouse size={14} aria-hidden="true" />
+      <label className="sp-warehouse-pill">
+        <Warehouse size={16} strokeWidth={1.75} aria-hidden="true" />
         <select
           aria-label="Global warehouse switcher"
-          className="bg-transparent text-xs outline-none cursor-pointer"
+          className="sp-scope-select"
           value={selectedWarehouseId}
           disabled={isLoading}
           onChange={(e) => setSelectedWarehouseId(e.target.value)}
@@ -78,6 +79,7 @@ export function GlobalWarehouseSwitcher() {
             </option>
           ))}
         </select>
+        <ChevronDown className="sp-scope-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
       </label>
     </div>
   );

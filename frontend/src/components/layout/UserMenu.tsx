@@ -10,6 +10,13 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const ROLE_LABELS: Record<string, string> = {
+  superadmin: "Super admin",
+  company_admin: "Company admin",
+  warehouse_manager: "Warehouse manager",
+  warehouse_staff: "Warehouse staff",
+};
+
 export function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -63,9 +70,9 @@ export function UserMenu() {
         </span>
         <span className="sp-user-meta">
           <span className="sp-user-name">{user.full_name}</span>
-          <span className="sp-user-role">{user.role}</span>
+          <span className="sp-user-role">{ROLE_LABELS[user.role] ?? user.role}</span>
         </span>
-        <ChevronDown size={15} color="#64748b" aria-hidden="true" />
+        <ChevronDown className="sp-user-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
       {open && (
@@ -77,7 +84,7 @@ export function UserMenu() {
           </div>
           <button
             type="button"
-            className="sp-dropdown-item sp-dropdown-item-neutral"
+            className="sp-dropdown-item"
             role="menuitem"
             onClick={() => {
               setOpen(false);

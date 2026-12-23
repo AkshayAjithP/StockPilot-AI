@@ -246,17 +246,17 @@ export function SettingsPage() {
 
   if (!canManageSettings) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-        <div className="sp-page-header" style={{ marginBottom: 0 }}>
+      <div className="sp-inventory-stack">
+        <div className="sp-page-header">
           <h1 className="sp-page-title">Settings</h1>
           <p className="sp-page-subtitle">Workspace configuration and account preferences</p>
         </div>
         <div className="sp-alert sp-alert-info" role="note">
-          <Lock size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+          <Lock size={18} className="sp-alert-icon" aria-hidden="true" />
           <div>
             Company-wide settings can only be managed by a Company Admin or Super Admin.
             You can still manage your own username and password in{" "}
-            <Link to="/dashboard/account-settings" style={{ fontWeight: 600 }}>
+            <Link to="/dashboard/account-settings" className="sp-inline-link">
               Account Settings
             </Link>
             .
@@ -274,18 +274,8 @@ export function SettingsPage() {
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
-      <div
-        className="sp-page-header"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: "var(--space-4)",
-          flexWrap: "wrap",
-          marginBottom: 0,
-        }}
-      >
+    <div className="sp-inventory-stack">
+      <div className="sp-page-header sp-page-header-row">
         <div>
           <h1 className="sp-page-title">Settings</h1>
           <p className="sp-page-subtitle">
@@ -298,11 +288,8 @@ export function SettingsPage() {
       </div>
 
       {isSuperAdmin && (
-        <section
-          className="sp-card"
-          style={{ padding: "var(--space-4)", display: "flex", alignItems: "flex-end", gap: "var(--space-3)", flexWrap: "wrap" }}
-        >
-          <div className="sp-field" style={{ minWidth: 260, margin: 0 }}>
+        <section className="sp-card-surface sp-settings-company">
+          <div className="sp-field">
             <label htmlFor="settings-company-select" className="sp-label">
               Target company
             </label>
@@ -321,14 +308,17 @@ export function SettingsPage() {
             </select>
           </div>
           {settings && (
-            <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", paddingBottom: 10 }}>
-              Editing settings for <strong>{settings.company_name}</strong> ({settings.company_code})
+            <span className="sp-doc-meta">
+              <span>
+                Editing settings for <strong>{settings.company_name}</strong> ({settings.company_code})
+              </span>
             </span>
           )}
         </section>
       )}
 
       <Tabs
+        className="sp-tabs-joined"
         items={tabs}
         activeId={activeTab}
         onChange={(id) => {
@@ -339,8 +329,8 @@ export function SettingsPage() {
       />
 
       {loadError && (
-        <div className="sp-alert sp-alert-danger" role="alert" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "var(--space-2)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+        <div className="sp-alert sp-alert-danger sp-alert-row" role="alert">
+          <div className="sp-title-row">
             <AlertCircle size={18} aria-hidden="true" />
             <span>{loadError}</span>
           </div>
@@ -351,274 +341,266 @@ export function SettingsPage() {
       )}
 
       {isLoading || (!form && !loadError && effectiveCompanyId) ? (
-        <div className="sp-card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <div className="sp-card-surface sp-list-panel sp-settings-panel sp-settings-body">
           <Skeleton height="24px" width="35%" />
           <Skeleton height="40px" width="100%" />
           <Skeleton height="40px" width="100%" />
         </div>
       ) : form && settings ? (
-        <form onSubmit={handleSave} className="sp-card" style={{ padding: "var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <form onSubmit={handleSave} className="sp-card-surface sp-list-panel sp-settings-panel">
+          <div className="sp-settings-body">
+            {activeTab === "company" && (
+              <div className="sp-form-grid">
+                <div className="sp-field">
+                  <label htmlFor="settings-currency" className="sp-label">
+                    Base currency (ISO 4217)
+                  </label>
+                  <select
+                    id="settings-currency"
+                    className="sp-input"
+                    value={form.base_currency}
+                    onChange={(e) => setForm({ ...form, base_currency: e.target.value })}
+                    disabled={isSaving}
+                  >
+                    {COMMON_CURRENCIES.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="sp-field-hint">
+                    Applied to new Purchase Orders and Sales Orders when no currency is specified.
+                  </span>
+                </div>
+
+                <div className="sp-field">
+                  <label htmlFor="settings-timezone" className="sp-label">
+                    Timezone (IANA)
+                  </label>
+                  <select
+                    id="settings-timezone"
+                    className="sp-input"
+                    value={form.timezone}
+                    onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+                    disabled={isSaving}
+                  >
+                    {timezoneOptions.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="sp-field-hint">
+                    Organization reference timezone for operational reporting.
+                  </span>
+                </div>
+
+                <div className="sp-field">
+                  <label htmlFor="settings-fiscal-month" className="sp-label">
+                    Fiscal year start month
+                  </label>
+                  <select
+                    id="settings-fiscal-month"
+                    className="sp-input"
+                    value={form.fiscal_year_start_month}
+                    onChange={(e) =>
+                      setForm({ ...form, fiscal_year_start_month: Number(e.target.value) })
+                    }
+                    disabled={isSaving}
+                  >
+                    {MONTHS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sp-field">
+                  <label htmlFor="settings-default-warehouse" className="sp-label">
+                    Default warehouse
+                  </label>
+                  <select
+                    id="settings-default-warehouse"
+                    className="sp-input"
+                    value={form.default_warehouse_id}
+                    onChange={(e) => setForm({ ...form, default_warehouse_id: e.target.value })}
+                    disabled={isSaving}
+                  >
+                    <option value="">None selected</option>
+                    {warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.code})
+                      </option>
+                    ))}
+                  </select>
+                  <span className="sp-field-hint">
+                    Must be an active warehouse belonging to this company.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "inventory" && (
+              <>
+                <div className="sp-field sp-settings-single">
+                  <label htmlFor="settings-negative-stock" className="sp-label">
+                    Negative stock policy
+                  </label>
+                  <select
+                    id="settings-negative-stock"
+                    className="sp-input"
+                    value={form.negative_stock_policy}
+                    onChange={(e) => setForm({ ...form, negative_stock_policy: e.target.value })}
+                    disabled
+                  >
+                    <option value="BLOCK">Block negative stock (enforced by database)</option>
+                  </select>
+                  <span className="sp-field-hint">
+                    PostgreSQL constraints prohibit negative on-hand quantities and over-reservation.
+                  </span>
+                </div>
+
+                <div className="sp-alert sp-alert-info" role="note">
+                  <Info size={18} className="sp-alert-icon" aria-hidden="true" />
+                  <div>
+                    <strong>Perpetual Inventory Costing (FIFO / Weighted Average):</strong>{" "}
+                    {settings.costing_note}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeTab === "documents" && (
+              <>
+                <p className="sp-settings-intro">
+                  Prefix updates apply only to newly created documents. Existing order numbers and
+                  sequential counters remain unchanged.
+                </p>
+
+                <div className="sp-form-grid is-thirds">
+                  <div className="sp-field">
+                    <label htmlFor="settings-po-prefix" className="sp-label">
+                      Purchase Order prefix
+                    </label>
+                    <input
+                      id="settings-po-prefix"
+                      className="sp-input"
+                      value={form.purchase_order_prefix}
+                      maxLength={10}
+                      onChange={(e) =>
+                        setForm({ ...form, purchase_order_prefix: e.target.value.toUpperCase() })
+                      }
+                      disabled={isSaving}
+                    />
+                    <span className="sp-field-hint">
+                      Preview: {form.purchase_order_prefix || "PO"}-000001
+                    </span>
+                  </div>
+
+                  <div className="sp-field">
+                    <label htmlFor="settings-so-prefix" className="sp-label">
+                      Sales Order prefix
+                    </label>
+                    <input
+                      id="settings-so-prefix"
+                      className="sp-input"
+                      value={form.sales_order_prefix}
+                      maxLength={10}
+                      onChange={(e) =>
+                        setForm({ ...form, sales_order_prefix: e.target.value.toUpperCase() })
+                      }
+                      disabled={isSaving}
+                    />
+                    <span className="sp-field-hint">
+                      Preview: {form.sales_order_prefix || "SO"}-000001
+                    </span>
+                  </div>
+
+                  <div className="sp-field">
+                    <label htmlFor="settings-tr-prefix" className="sp-label">
+                      Stock Transfer prefix
+                    </label>
+                    <input
+                      id="settings-tr-prefix"
+                      className="sp-input"
+                      value={form.stock_transfer_prefix}
+                      maxLength={10}
+                      onChange={(e) =>
+                        setForm({ ...form, stock_transfer_prefix: e.target.value.toUpperCase() })
+                      }
+                      disabled={isSaving}
+                    />
+                    <span className="sp-field-hint">
+                      Preview: {form.stock_transfer_prefix || "TR"}-000001
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeTab === "security" && (
+              <>
+                <p className="sp-settings-intro">
+                  Platform-wide authentication and session policies are managed via deployment
+                  configuration and enforced across all companies. This view is read-only.
+                </p>
+
+                <dl className="sp-settings-facts">
+                  <div>
+                    <dt>Password hashing</dt>
+                    <dd>{settings.security_policy.password_hashing}</dd>
+                  </div>
+                  <div>
+                    <dt>CSRF protection</dt>
+                    <dd>
+                      <StatusBadge variant="success" dot>
+                        {settings.security_policy.csrf_protection_enabled ? "Enforced" : "Disabled"}
+                      </StatusBadge>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Session lifetime</dt>
+                    <dd>
+                      {settings.security_policy.session_ttl_hours}h (Remember me: {settings.security_policy.remember_me_ttl_days}d)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Account lockout</dt>
+                    <dd>
+                      {settings.security_policy.login_max_failed_attempts} attempts / {settings.security_policy.login_account_lockout_minutes} min
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>IP throttling</dt>
+                    <dd>
+                      {settings.security_policy.login_ip_max_failed_attempts} attempts / {settings.security_policy.login_ip_window_minutes} min
+                    </dd>
+                  </div>
+                </dl>
+              </>
+            )}
+          </div>
+
           {saveError && (
-            <div className="sp-alert sp-alert-danger" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
+            <div className="sp-alert sp-alert-danger sp-settings-message" role="alert">
+              <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
               <span>{saveError}</span>
             </div>
           )}
           {saveSuccess && (
-            <div className="sp-alert sp-alert-success" role="status">
-              <CheckCircle2 size={18} aria-hidden="true" />
+            <div className="sp-alert sp-alert-success sp-settings-message" role="status">
+              <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
               <span>{saveSuccess}</span>
             </div>
           )}
 
-          {activeTab === "company" && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "var(--space-4)" }}>
-              <div className="sp-field" style={{ margin: 0 }}>
-                <label htmlFor="settings-currency" className="sp-label">
-                  Base currency (ISO 4217)
-                </label>
-                <select
-                  id="settings-currency"
-                  className="sp-input"
-                  value={form.base_currency}
-                  onChange={(e) => setForm({ ...form, base_currency: e.target.value })}
-                  disabled={isSaving}
-                >
-                  {COMMON_CURRENCIES.map((code) => (
-                    <option key={code} value={code}>
-                      {code}
-                    </option>
-                  ))}
-                </select>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  Applied to new Purchase Orders and Sales Orders when no currency is specified.
-                </span>
-              </div>
-
-              <div className="sp-field" style={{ margin: 0 }}>
-                <label htmlFor="settings-timezone" className="sp-label">
-                  Timezone (IANA)
-                </label>
-                <select
-                  id="settings-timezone"
-                  className="sp-input"
-                  value={form.timezone}
-                  onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-                  disabled={isSaving}
-                >
-                  {timezoneOptions.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  Organization reference timezone for operational reporting.
-                </span>
-              </div>
-
-              <div className="sp-field" style={{ margin: 0 }}>
-                <label htmlFor="settings-fiscal-month" className="sp-label">
-                  Fiscal year start month
-                </label>
-                <select
-                  id="settings-fiscal-month"
-                  className="sp-input"
-                  value={form.fiscal_year_start_month}
-                  onChange={(e) =>
-                    setForm({ ...form, fiscal_year_start_month: Number(e.target.value) })
-                  }
-                  disabled={isSaving}
-                >
-                  {MONTHS.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sp-field" style={{ margin: 0 }}>
-                <label htmlFor="settings-default-warehouse" className="sp-label">
-                  Default warehouse
-                </label>
-                <select
-                  id="settings-default-warehouse"
-                  className="sp-input"
-                  value={form.default_warehouse_id}
-                  onChange={(e) => setForm({ ...form, default_warehouse_id: e.target.value })}
-                  disabled={isSaving}
-                >
-                  <option value="">None selected</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
-                </select>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  Must be an active warehouse belonging to this company.
-                </span>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "inventory" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div className="sp-field" style={{ maxWidth: 360, margin: 0 }}>
-                <label htmlFor="settings-negative-stock" className="sp-label">
-                  Negative stock policy
-                </label>
-                <select
-                  id="settings-negative-stock"
-                  className="sp-input"
-                  value={form.negative_stock_policy}
-                  onChange={(e) => setForm({ ...form, negative_stock_policy: e.target.value })}
-                  disabled
-                >
-                  <option value="BLOCK">Block negative stock (enforced by database)</option>
-                </select>
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                  PostgreSQL constraints prohibit negative on-hand quantities and over-reservation.
-                </span>
-              </div>
-
-              <div className="sp-alert sp-alert-info" role="note">
-                <Info size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <div>
-                  <strong>Perpetual Inventory Costing (FIFO / Weighted Average):</strong>{" "}
-                  {settings.costing_note}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "documents" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
-                Prefix updates apply only to newly created documents. Existing order numbers and
-                sequential counters remain unchanged.
-              </p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-4)" }}>
-                <div className="sp-field" style={{ margin: 0 }}>
-                  <label htmlFor="settings-po-prefix" className="sp-label">
-                    Purchase Order prefix
-                  </label>
-                  <input
-                    id="settings-po-prefix"
-                    className="sp-input"
-                    value={form.purchase_order_prefix}
-                    maxLength={10}
-                    onChange={(e) =>
-                      setForm({ ...form, purchase_order_prefix: e.target.value.toUpperCase() })
-                    }
-                    disabled={isSaving}
-                  />
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    Preview: {form.purchase_order_prefix || "PO"}-000001
-                  </span>
-                </div>
-
-                <div className="sp-field" style={{ margin: 0 }}>
-                  <label htmlFor="settings-so-prefix" className="sp-label">
-                    Sales Order prefix
-                  </label>
-                  <input
-                    id="settings-so-prefix"
-                    className="sp-input"
-                    value={form.sales_order_prefix}
-                    maxLength={10}
-                    onChange={(e) =>
-                      setForm({ ...form, sales_order_prefix: e.target.value.toUpperCase() })
-                    }
-                    disabled={isSaving}
-                  />
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    Preview: {form.sales_order_prefix || "SO"}-000001
-                  </span>
-                </div>
-
-                <div className="sp-field" style={{ margin: 0 }}>
-                  <label htmlFor="settings-tr-prefix" className="sp-label">
-                    Stock Transfer prefix
-                  </label>
-                  <input
-                    id="settings-tr-prefix"
-                    className="sp-input"
-                    value={form.stock_transfer_prefix}
-                    maxLength={10}
-                    onChange={(e) =>
-                      setForm({ ...form, stock_transfer_prefix: e.target.value.toUpperCase() })
-                    }
-                    disabled={isSaving}
-                  />
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    Preview: {form.stock_transfer_prefix || "TR"}-000001
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "security" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
-                Platform-wide authentication and session policies are managed via deployment
-                configuration and enforced across all companies. This view is read-only.
-              </p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-3)" }}>
-                <div className="sp-info-tile">
-                  <div className="sp-info-tile-label">Password hashing</div>
-                  <div className="sp-info-tile-value">{settings.security_policy.password_hashing}</div>
-                </div>
-                <div className="sp-info-tile">
-                  <div className="sp-info-tile-label">CSRF protection</div>
-                  <div className="sp-info-tile-value">
-                    <StatusBadge variant="success" dot>
-                      {settings.security_policy.csrf_protection_enabled ? "Enforced" : "Disabled"}
-                    </StatusBadge>
-                  </div>
-                </div>
-                <div className="sp-info-tile">
-                  <div className="sp-info-tile-label">Session lifetime</div>
-                  <div className="sp-info-tile-value">
-                    {settings.security_policy.session_ttl_hours}h (Remember me: {settings.security_policy.remember_me_ttl_days}d)
-                  </div>
-                </div>
-                <div className="sp-info-tile">
-                  <div className="sp-info-tile-label">Account lockout</div>
-                  <div className="sp-info-tile-value">
-                    {settings.security_policy.login_max_failed_attempts} attempts / {settings.security_policy.login_account_lockout_minutes} min
-                  </div>
-                </div>
-                <div className="sp-info-tile">
-                  <div className="sp-info-tile-label">IP throttling</div>
-                  <div className="sp-info-tile-value">
-                    {settings.security_policy.login_ip_max_failed_attempts} attempts / {settings.security_policy.login_ip_window_minutes} min
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {activeTab !== "security" && (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                borderTop: "1px solid var(--color-border)",
-                paddingTop: "var(--space-4)",
-                gap: "var(--space-3)",
-                flexWrap: "wrap",
-              }}
-            >
-              <span style={{ fontSize: "var(--text-xs)", color: isDirty ? "var(--color-warning)" : "var(--color-text-muted)" }}>
+            <div className="sp-settings-save">
+              <span className={`sp-settings-state ${isDirty ? "is-unsaved" : ""}`}>
                 {isDirty ? "You have unsaved changes." : "All changes saved."}
               </span>
-              <div style={{ display: "flex", gap: "var(--space-2)" }}>
+              <div className="sp-settings-buttons">
                 <Button
                   type="button"
                   variant="secondary"

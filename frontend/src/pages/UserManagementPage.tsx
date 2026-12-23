@@ -26,8 +26,8 @@ import {
   Card,
   CardHeader,
   CheckboxCard,
-  DataTable,
   Dialog,
+  EmailText,
   EmptyState,
   FilterBar,
   FormField,
@@ -69,14 +69,14 @@ interface FormErrors {
 
 function getRoleBadgeVariant(
   role: string
-): "primary" | "success" | "warning" | "neutral" {
+): "neutral" {
   switch (role) {
     case "superadmin":
-      return "primary";
+      return "neutral";
     case "company_admin":
-      return "warning";
+      return "neutral";
     case "warehouse_manager":
-      return "success";
+      return "neutral";
     default:
       return "neutral";
   }
@@ -415,7 +415,7 @@ export function UserManagementPage() {
       return <span className="sp-table-secondary">None assigned</span>;
     }
     return (
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+      <div className="sp-badge-row">
         {target.assigned_warehouses.map((wh) => (
           <StatusBadge key={wh.id} variant="neutral">
             {wh.code} · {wh.name}
@@ -427,12 +427,12 @@ export function UserManagementPage() {
 
   if (!canManageUsers) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <PageHeader
           title="User & Role Management"
           subtitle="Manage platform and warehouse access across roles, companies, and warehouse assignments."
         />
-        <Card padding="lg">
+        <Card padding="none">
           <EmptyState
             icon={<ShieldAlert size={22} />}
             title="Access restricted"
@@ -444,7 +444,7 @@ export function UserManagementPage() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
+    <div className="sp-inventory-stack">
       <PageHeader
         title="User & Role Management"
         subtitle="Manage platform and warehouse access across roles, companies, and warehouse assignments."
@@ -471,7 +471,6 @@ export function UserManagementPage() {
 
       {showForm && (
         <Card
-          padding="lg"
           ariaLabel={editingUser ? "Edit user" : "Create user"}
         >
           <CardHeader
@@ -490,12 +489,12 @@ export function UserManagementPage() {
           />
 
           {submitError && (
-            <div style={{ marginBottom: "var(--space-5)" }}>
+            <div className="sp-form-alert">
               <Alert variant="danger">{submitError}</Alert>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="sp-form-stack" noValidate>
+          <form onSubmit={handleSubmit} className="sp-form-stack sp-record-form" noValidate>
             <div className="sp-form-section">
               <div className="sp-form-section-head">
                 <h4 className="sp-form-section-title">Account Identity</h4>
@@ -633,7 +632,7 @@ export function UserManagementPage() {
 
               {roleMeta && (
                 <div className="sp-role-hint-box">
-                  <Shield size={16} style={{ flexShrink: 0, marginTop: "1px", color: "var(--color-primary)" }} aria-hidden="true" />
+                  <Shield size={16} className="sp-alert-icon" aria-hidden="true" />
                   <span>
                     <strong>{roleMeta.label}:</strong> {roleMeta.description}
                   </span>
@@ -657,7 +656,7 @@ export function UserManagementPage() {
               >
                 {role === "superadmin" && (
                   <div className="sp-role-hint-box">
-                    <Building2 size={16} style={{ flexShrink: 0, marginTop: "1px" }} aria-hidden="true" />
+                    <Building2 size={16} className="sp-alert-icon" aria-hidden="true" />
                     <span>
                       Super Admins have platform-wide access across all companies and
                       warehouses without individual warehouse assignments.
@@ -666,16 +665,16 @@ export function UserManagementPage() {
                 )}
 
                 {role === "company_admin" && (
-                  <div className="sp-role-hint-box" style={{ flexDirection: "column", gap: "var(--space-2)" }}>
-                    <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-2)" }}>
-                      <Building2 size={16} style={{ flexShrink: 0, marginTop: "1px" }} aria-hidden="true" />
+                  <div className="sp-role-hint-box is-stacked">
+                    <div className="sp-role-hint-line">
+                      <Building2 size={16} className="sp-alert-icon" aria-hidden="true" />
                       <span>
                         Company Admins automatically have access to all active warehouses in their
                         assigned company.
                       </span>
                     </div>
                     {companyId && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)", paddingLeft: "24px" }}>
+                      <div className="sp-badge-row">
                         {companyActiveWarehouses.length === 0 ? (
                           <span>No active warehouses in the selected company yet.</span>
                         ) : (
@@ -694,12 +693,12 @@ export function UserManagementPage() {
                   <>
                     {!companyId ? (
                       <div className="sp-role-hint-box">
-                        <Warehouse size={16} style={{ flexShrink: 0, marginTop: "1px" }} aria-hidden="true" />
+                        <Warehouse size={16} className="sp-alert-icon" aria-hidden="true" />
                         <span>Select a company first to view its warehouses.</span>
                       </div>
                     ) : availableWarehousesForForm.length === 0 ? (
                       <div className="sp-role-hint-box">
-                        <Warehouse size={16} style={{ flexShrink: 0, marginTop: "1px" }} aria-hidden="true" />
+                        <Warehouse size={16} className="sp-alert-icon" aria-hidden="true" />
                         <span>No active warehouses available for the selected company.</span>
                       </div>
                     ) : (
@@ -748,7 +747,7 @@ export function UserManagementPage() {
                     </Select>
                     {companyId && availableWarehousesForForm.length === 0 && (
                       <div className="sp-role-hint-box">
-                        <Warehouse size={16} style={{ flexShrink: 0, marginTop: "1px" }} aria-hidden="true" />
+                        <Warehouse size={16} className="sp-alert-icon" aria-hidden="true" />
                         <span>No active warehouses available for the selected company.</span>
                       </div>
                     )}
@@ -769,7 +768,7 @@ export function UserManagementPage() {
         </Card>
       )}
 
-      <Card padding="none">
+      <Card padding="none" className="sp-list-panel">
         <FilterBar
           searchValue={search}
           onSearchChange={setSearch}
@@ -820,7 +819,7 @@ export function UserManagementPage() {
         {loading && <TableSkeleton rows={4} columns={6} />}
 
         {!loading && loadError && (
-          <div style={{ padding: "var(--space-5)" }}>
+          <div className="sp-list-note">
             <Alert variant="danger">{loadError}</Alert>
           </div>
         )}
@@ -843,99 +842,101 @@ export function UserManagementPage() {
 
         {!loading && !loadError && users.length > 0 && (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>Company</th>
-                  <th>Assigned Warehouses</th>
-                  <th>Status</th>
-                  <th>Created</th>
-                  <th style={{ textAlign: "right" }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedUsers.map((u) => {
-                  const isSelf = u.id === currentUser?.id;
-                  return (
-                    <tr key={u.id}>
-                      <td>
-                        <div className="sp-table-primary">
-                          <span>{u.full_name}</span>
-                          {isSelf && <span className="sp-self-tag">You</span>}
-                        </div>
-                        <div className="sp-table-subtext">{u.email}</div>
-                      </td>
-                      <td>
-                        <StatusBadge variant={getRoleBadgeVariant(u.role)}>
-                          {formatRoleLabel(u.role)}
-                        </StatusBadge>
-                      </td>
-                      <td className="sp-table-secondary">
-                        {u.company?.name ?? "—"}
-                      </td>
-                      <td>{renderWarehouseAccessSummary(u)}</td>
-                      <td>
-                        <StatusBadge
-                          variant={u.is_active ? "success" : "danger"}
-                          dot
-                        >
-                          {u.is_active ? "Active" : "Inactive"}
-                        </StatusBadge>
-                      </td>
-                      <td className="sp-table-secondary">
-                        {new Date(u.created_at).toLocaleDateString()}
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        <div className="sp-table-actions">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedUser(u)}
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">User</th>
+                    <th role="columnheader">Role</th>
+                    <th role="columnheader">Company</th>
+                    <th role="columnheader">Assigned Warehouses</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader">Created</th>
+                    <th role="columnheader">Actions</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {pagedUsers.map((u) => {
+                    const isSelf = u.id === currentUser?.id;
+                    return (
+                      <tr role="row" key={u.id}>
+                        <td role="cell" className="sp-rec-lead">
+                          <div className="sp-rec-name">
+                            <strong>{u.full_name}</strong>
+                            {isSelf && <span className="sp-self-tag">You</span>}
+                          </div>
+                          <div className="sp-table-subtext"><EmailText email={u.email} /></div>
+                        </td>
+                        <td role="cell" data-label="Role">
+                          <StatusBadge variant={getRoleBadgeVariant(u.role)}>
+                            {formatRoleLabel(u.role)}
+                          </StatusBadge>
+                        </td>
+                        <td role="cell" className="sp-table-secondary is-wide" data-label="Company">
+                          {u.company?.name ?? "—"}
+                        </td>
+                        <td role="cell" className="is-wide" data-label="Assigned Warehouses">{renderWarehouseAccessSummary(u)}</td>
+                        <td role="cell" className="sp-rec-mark">
+                          <StatusBadge
+                            variant={u.is_active ? "success" : "neutral"}
+                            dot
                           >
-                            <Eye size={14} />
-                            <span>Details</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => openEditForm(u)}
-                          >
-                            <Pencil size={14} />
-                            <span>Edit</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={isSelf || togglingUserId === u.id}
-                            isLoading={togglingUserId === u.id}
-                            title={
-                              isSelf
-                                ? "You cannot deactivate your own account"
-                                : undefined
-                            }
-                            onClick={() => handleToggleStatus(u)}
-                          >
-                            {u.is_active ? (
-                              <>
-                                <UserX size={14} />
-                                <span>Deactivate</span>
-                              </>
-                            ) : (
-                              <>
-                                <UserCheck size={14} />
-                                <span>Activate</span>
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
+                            {u.is_active ? "Active" : "Inactive"}
+                          </StatusBadge>
+                        </td>
+                        <td role="cell" className="sp-table-secondary sp-doc-date" data-label="Created">
+                          {new Date(u.created_at).toLocaleDateString()}
+                        </td>
+                        <td role="cell" className="sp-doc-actions">
+                          <div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedUser(u)}
+                            >
+                              <Eye size={14} />
+                              <span>Details</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditForm(u)}
+                            >
+                              <Pencil size={14} />
+                              <span>Edit</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={isSelf || togglingUserId === u.id}
+                              isLoading={togglingUserId === u.id}
+                              title={
+                                isSelf
+                                  ? "You cannot deactivate your own account"
+                                  : undefined
+                              }
+                              onClick={() => handleToggleStatus(u)}
+                            >
+                              {u.is_active ? (
+                                <>
+                                  <UserX size={14} />
+                                  <span>Deactivate</span>
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck size={14} />
+                                  <span>Activate</span>
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               page={page}
@@ -990,7 +991,7 @@ export function UserManagementPage() {
             <div className="sp-detail-item">
               <span className="sp-detail-label">Status</span>
               <span className="sp-detail-value">
-                <StatusBadge variant={selectedUser.is_active ? "success" : "danger"} dot>
+                <StatusBadge variant={selectedUser.is_active ? "success" : "neutral"} dot>
                   {selectedUser.is_active ? "Active" : "Inactive"}
                 </StatusBadge>
               </span>
@@ -1007,7 +1008,7 @@ export function UserManagementPage() {
                 {new Date(selectedUser.created_at).toLocaleDateString()}
               </span>
             </div>
-            <div className="sp-detail-item" style={{ gridColumn: "1 / -1" }}>
+            <div className="sp-detail-item is-wide">
               <span className="sp-detail-label">Warehouse Access</span>
               <div className="sp-detail-value">
                 {renderWarehouseAccessSummary(selectedUser)}

@@ -17,8 +17,7 @@ import {
   updateSupplierRequest,
   updateSupplierStatusRequest,
 } from "../api/suppliers";
-import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
-import { Spinner } from "../components/ui/Spinner";
+import { AutocompleteInput, Button, EmailText, EmptyState, Pagination, StatusBadge, TableSkeleton } from "../components/ui";
 import { COUNTRIES, getCitiesForCountry, getStatesForCountry } from "../config/locations";
 import { suggestNextCodes } from "../utils/codeSuggestions";
 import { useAuth } from "../context/AuthContext";
@@ -169,20 +168,18 @@ export function SupplierManagementPage() {
 
   if (!canManageMasterData) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <div className="sp-page-header">
           <h1 className="sp-page-title">Suppliers</h1>
           <p className="sp-page-subtitle">Manage your company supplier directory.</p>
         </div>
 
-        <section className="sp-card sp-placeholder-card" role="alert">
-          <div className="sp-placeholder-icon" aria-hidden="true">
-            <ShieldAlert size={24} />
-          </div>
-          <h2 className="sp-placeholder-title">Administrator access required</h2>
-          <p className="sp-placeholder-desc">
-            Only authenticated Super Admins or Company Admins can create, edit, or manage suppliers.
-          </p>
+        <section className="sp-card-surface" role="alert">
+          <EmptyState
+            icon={<ShieldAlert size={22} />}
+            title="Administrator access required"
+            description="Only authenticated Super Admins or Company Admins can create, edit, or manage suppliers."
+          />
         </section>
       </div>
     );
@@ -369,10 +366,10 @@ export function SupplierManagementPage() {
   const hasActiveFilters = Boolean(searchQuery.trim()) || statusFilter !== "all";
 
   return (
-    <div>
+    <div className="sp-inventory-stack">
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <h1 className="sp-page-title sp-title-row">
             <span>Suppliers</span>
             {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
           </h1>
@@ -404,17 +401,17 @@ export function SupplierManagementPage() {
         )}
       </div>
 
-      <div className="sp-settings-stack">
+      <div className="sp-inventory-stack">
         {actionSuccess && (
           <div className="sp-alert sp-alert-success" role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
         {actionError && (
           <div className="sp-alert sp-alert-danger" role="alert">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
@@ -437,440 +434,414 @@ export function SupplierManagementPage() {
               </div>
             </div>
 
-            <form className="sp-login-form sp-create-user-form" onSubmit={handleSubmit} noValidate>
-              <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)", margin: 0 }}>
-                <span style={{ color: "var(--color-danger)", fontWeight: 600 }} aria-hidden="true">*</span>{" "}
+            <form className="sp-form-stack sp-record-form" onSubmit={handleSubmit} noValidate>
+              <p className="sp-form-required-note">
+                <span className="sp-field-required" aria-hidden="true">*</span>{" "}
                 Required fields. All other fields are optional.
               </p>
 
               {formError && (
                 <div className="sp-alert sp-alert-danger" role="alert">
-                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              <div className="sp-form-grid">
-                {isSuperAdmin && (
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Supplier details</h3>
+                <div className="sp-form-grid">
+                  {isSuperAdmin && (
+                    <div className="sp-field">
+                      <label htmlFor="supplier-company" className="sp-label">
+                        Company{" "}
+                        <span className="sp-field-required" aria-hidden="true">*</span>
+                      </label>
+                      <select
+                        id="supplier-company"
+                        value={companyId}
+                        onChange={(e) => {
+                          setCompanyId(e.target.value);
+                          if (formErrors.companyId) {
+                            setFormErrors((prev) => ({ ...prev, companyId: undefined }));
+                          }
+                        }}
+                        className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
+                        disabled={isSaving || formMode === "edit"}
+                      >
+                        <option value="">Select company...</option>
+                        {companies
+                          .filter((c) => c.is_active || c.id === companyId)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </select>
+                      {formErrors.companyId && (
+                        <span className="sp-field-error" role="alert">
+                          {formErrors.companyId}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="sp-field">
-                    <label htmlFor="supplier-company" className="sp-label">
-                      Company{" "}
-                      <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
+                    <label htmlFor="supplier-code" className="sp-label">
+                      Supplier code{" "}
+                      <span className="sp-field-required" aria-hidden="true">*</span>
                     </label>
-                    <select
-                      id="supplier-company"
-                      value={companyId}
-                      onChange={(e) => {
-                        setCompanyId(e.target.value);
-                        if (formErrors.companyId) {
-                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
-                        }
+                    <AutocompleteInput
+                      id="supplier-code"
+                      name="code"
+                      required
+                      aria-required="true"
+                      value={code}
+                      onChange={(nextVal) => {
+                        setCode(nextVal);
+                        if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
                       }}
-                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
-                      disabled={isSaving || formMode === "edit"}
-                    >
-                      <option value="">Select company...</option>
-                      {companies
-                        .filter((c) => c.is_active || c.id === companyId)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </select>
-                    {formErrors.companyId && (
-                      <span className="sp-field-error" role="alert">
-                        {formErrors.companyId}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="sp-field">
-                  <label htmlFor="supplier-code" className="sp-label">
-                    Supplier code{" "}
-                    <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
-                  </label>
-                  <AutocompleteInput
-                    id="supplier-code"
-                    name="code"
-                    required
-                    aria-required="true"
-                    value={code}
-                    onChange={(nextVal) => {
-                      setCode(nextVal);
-                      if (formErrors.code) setFormErrors((prev) => ({ ...prev, code: undefined }));
-                    }}
-                    suggestions={
-                      formMode === "create"
-                        ? suggestNextCodes("SUP", suppliers.map((s) => s.code))
-                        : []
-                    }
-                    placeholder="SUP-001"
-                    className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  />
-                  {formErrors.code && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.code}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="supplier-name" className="sp-label">
-                    Supplier name{" "}
-                    <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="supplier-name"
-                    name="name"
-                    type="text"
-                    required
-                    aria-required="true"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
-                    }}
-                    placeholder="Apex Industrial Supplies"
-                    className={`sp-input ${formErrors.name ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  />
-                  {formErrors.name && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.name}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-contact" className="sp-label">
-                      Contact person
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-contact"
-                    name="contact_person"
-                    type="text"
-                    value={contactPerson}
-                    onChange={(e) => setContactPerson(e.target.value)}
-                    placeholder="Priya Nair"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-email" className="sp-label">
-                      Email
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-email"
-                    name="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (formErrors.email) setFormErrors((prev) => ({ ...prev, email: undefined }));
-                    }}
-                    placeholder="orders@apexsupplies.com"
-                    className={`sp-input ${formErrors.email ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  />
-                  {formErrors.email && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.email}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-phone" className="sp-label">
-                      Phone
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-phone"
-                    name="phone"
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+1 555-010-2000"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-alt-phone" className="sp-label">
-                      Alternate phone
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-alt-phone"
-                    name="alternate_phone"
-                    type="text"
-                    value={alternatePhone}
-                    onChange={(e) => setAlternatePhone(e.target.value)}
-                    placeholder="+1 555-010-2001"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-tax-id" className="sp-label">
-                      Tax / GST registration number
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-tax-id"
-                    name="tax_id"
-                    type="text"
-                    value={taxId}
-                    onChange={(e) => setTaxId(e.target.value)}
-                    placeholder="29ABCDE1234F1Z5"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-website" className="sp-label">
-                      Website
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-website"
-                    name="website"
-                    type="url"
-                    value={website}
-                    onChange={(e) => {
-                      setWebsite(e.target.value);
-                      if (formErrors.website) {
-                        setFormErrors((prev) => ({ ...prev, website: undefined }));
+                      suggestions={
+                        formMode === "create"
+                          ? suggestNextCodes("SUP", suppliers.map((s) => s.code))
+                          : []
                       }
-                    }}
-                    placeholder="https://apexsupplies.com"
-                    className={`sp-input ${formErrors.website ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  />
-                  {formErrors.website && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.website}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="sp-field">
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <label htmlFor="supplier-address" className="sp-label">
-                    Address
-                  </label>
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    Optional
-                  </span>
-                </div>
-                <input
-                  id="supplier-address"
-                  name="address"
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="100 Commerce Way, Suite 400"
-                  className="sp-input"
-                  disabled={isSaving}
-                />
-              </div>
-
-              <div className="sp-form-grid">
-                {isSuperAdmin && (
-                  <div className="sp-field">
-                    <label htmlFor="supplier-company" className="sp-label">
-                      Company{" "}
-                      <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
-                    </label>
-                    <select
-                      id="supplier-company"
-                      value={companyId}
-                      onChange={(e) => {
-                        setCompanyId(e.target.value);
-                        if (formErrors.companyId) {
-                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
-                        }
-                      }}
-                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
-                      disabled={isSaving || formMode === "edit"}
-                    >
-                      <option value="">Select company...</option>
-                      {companies
-                        .filter((c) => c.is_active || c.id === companyId)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </select>
-                    {formErrors.companyId && (
+                      placeholder="SUP-001"
+                      className={`sp-input ${formErrors.code ? "sp-input-error" : ""}`}
+                      disabled={isSaving}
+                    />
+                    {formErrors.code && (
                       <span className="sp-field-error" role="alert">
-                        {formErrors.companyId}
+                        {formErrors.code}
                       </span>
                     )}
                   </div>
-                )}
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-city" className="sp-label">
-                      City
+                  <div className="sp-field">
+                    <label htmlFor="supplier-name" className="sp-label">
+                      Supplier name{" "}
+                      <span className="sp-field-required" aria-hidden="true">*</span>
                     </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
+                    <input
+                      id="supplier-name"
+                      name="name"
+                      type="text"
+                      required
+                      aria-required="true"
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
+                      }}
+                      placeholder="Apex Industrial Supplies"
+                      className={`sp-input ${formErrors.name ? "sp-input-error" : ""}`}
+                      disabled={isSaving}
+                    />
+                    {formErrors.name && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.name}
+                      </span>
+                    )}
                   </div>
-                  <AutocompleteInput
-                    id="supplier-city"
-                    name="city"
-                    value={city}
-                    onChange={setCity}
-                    suggestions={getCitiesForCountry(country)}
-                    placeholder="Austin"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-state" className="sp-label">
-                      State
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-tax-id" className="sp-label">
+                        Tax / GST registration number
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-tax-id"
+                      name="tax_id"
+                      type="text"
+                      value={taxId}
+                      onChange={(e) => setTaxId(e.target.value)}
+                      placeholder="29ABCDE1234F1Z5"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
                   </div>
-                  <AutocompleteInput
-                    id="supplier-state"
-                    name="state"
-                    value={stateRegion}
-                    onChange={setStateRegion}
-                    suggestions={getStatesForCountry(country)}
-                    placeholder="TX"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-postal-code" className="sp-label">
-                      Postal code
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <input
-                    id="supplier-postal-code"
-                    name="postal_code"
-                    type="text"
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
-                    placeholder="78701"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label htmlFor="supplier-country" className="sp-label">
-                      Country
-                    </label>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                      Optional
-                    </span>
-                  </div>
-                  <AutocompleteInput
-                    id="supplier-country"
-                    name="country"
-                    value={country}
-                    onChange={setCountry}
-                    suggestions={COUNTRIES}
-                    placeholder="United States"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="supplier-status" className="sp-label">
-                    Status{" "}
-                    <span style={{ color: "var(--color-danger)" }} aria-hidden="true">*</span>
-                  </label>
-                  <select
-                    id="supplier-status"
-                    name="is_active"
-                    required
-                    aria-required="true"
-                    value={isActive ? "active" : "inactive"}
-                    onChange={(e) => setIsActive(e.target.value === "active")}
-                    className="sp-input"
-                    disabled={isSaving}
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
                 </div>
               </div>
 
-              <div className="sp-field">
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <label htmlFor="supplier-notes" className="sp-label">
-                    Notes
-                  </label>
-                  <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
-                    Optional
-                  </span>
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Contact details</h3>
+                <div className="sp-form-grid">
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-contact" className="sp-label">
+                        Contact person
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-contact"
+                      name="contact_person"
+                      type="text"
+                      value={contactPerson}
+                      onChange={(e) => setContactPerson(e.target.value)}
+                      placeholder="Priya Nair"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-email" className="sp-label">
+                        Email
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-email"
+                      name="email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (formErrors.email) setFormErrors((prev) => ({ ...prev, email: undefined }));
+                      }}
+                      placeholder="orders@apexsupplies.com"
+                      className={`sp-input ${formErrors.email ? "sp-input-error" : ""}`}
+                      disabled={isSaving}
+                    />
+                    {formErrors.email && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.email}
+                      </span>
+                    )}
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-phone" className="sp-label">
+                        Phone
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-phone"
+                      name="phone"
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+1 555-010-2000"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-alt-phone" className="sp-label">
+                        Alternate phone
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-alt-phone"
+                      name="alternate_phone"
+                      type="text"
+                      value={alternatePhone}
+                      onChange={(e) => setAlternatePhone(e.target.value)}
+                      placeholder="+1 555-010-2001"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-website" className="sp-label">
+                        Website
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-website"
+                      name="website"
+                      type="url"
+                      value={website}
+                      onChange={(e) => {
+                        setWebsite(e.target.value);
+                        if (formErrors.website) {
+                          setFormErrors((prev) => ({ ...prev, website: undefined }));
+                        }
+                      }}
+                      placeholder="https://apexsupplies.com"
+                      className={`sp-input ${formErrors.website ? "sp-input-error" : ""}`}
+                      disabled={isSaving}
+                    />
+                    {formErrors.website && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.website}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <textarea
-                  id="supplier-notes"
-                  name="notes"
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Lead times, payment terms, or delivery instructions"
-                  className="sp-input sp-textarea"
-                  disabled={isSaving}
-                />
               </div>
 
-              <div className="sp-settings-actions sp-actions-row">
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Location</h3>
+                <div className="sp-form-grid">
+                  <div className="sp-field is-wide">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-address" className="sp-label">
+                        Address
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-address"
+                      name="address"
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="100 Commerce Way, Suite 400"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-city" className="sp-label">
+                        City
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <AutocompleteInput
+                      id="supplier-city"
+                      name="city"
+                      value={city}
+                      onChange={setCity}
+                      suggestions={getCitiesForCountry(country)}
+                      placeholder="Austin"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-state" className="sp-label">
+                        State
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <AutocompleteInput
+                      id="supplier-state"
+                      name="state"
+                      value={stateRegion}
+                      onChange={setStateRegion}
+                      suggestions={getStatesForCountry(country)}
+                      placeholder="TX"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-postal-code" className="sp-label">
+                        Postal code
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <input
+                      id="supplier-postal-code"
+                      name="postal_code"
+                      type="text"
+                      value={postalCode}
+                      onChange={(e) => setPostalCode(e.target.value)}
+                      placeholder="78701"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div className="sp-field">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-country" className="sp-label">
+                        Country
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <AutocompleteInput
+                      id="supplier-country"
+                      name="country"
+                      value={country}
+                      onChange={setCountry}
+                      suggestions={COUNTRIES}
+                      placeholder="United States"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Status and notes</h3>
+                <div className="sp-form-grid">
+                  <div className="sp-field">
+                    <label htmlFor="supplier-status" className="sp-label">
+                      Status{" "}
+                      <span className="sp-field-required" aria-hidden="true">*</span>
+                    </label>
+                    <select
+                      id="supplier-status"
+                      name="is_active"
+                      required
+                      aria-required="true"
+                      value={isActive ? "active" : "inactive"}
+                      onChange={(e) => setIsActive(e.target.value === "active")}
+                      className="sp-input"
+                      disabled={isSaving}
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+                  <div className="sp-field is-wide">
+                    <div className="sp-label-row">
+                      <label htmlFor="supplier-notes" className="sp-label">
+                        Notes
+                      </label>
+                      <span className="sp-field-optional">
+                        Optional
+                      </span>
+                    </div>
+                    <textarea
+                      id="supplier-notes"
+                      name="notes"
+                      rows={3}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Lead times, payment terms, or delivery instructions"
+                      className="sp-input sp-textarea"
+                      disabled={isSaving}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sp-form-actions">
+                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
+                  Cancel
+                </Button>
                 <Button type="submit" isLoading={isSaving}>
                   {isSaving
                     ? "Saving…"
@@ -878,166 +849,166 @@ export function SupplierManagementPage() {
                       ? "Save changes"
                       : "Create supplier"}
                 </Button>
-                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
-                  Cancel
-                </Button>
               </div>
             </form>
           </section>
         )}
 
-        {/* Search and status filter toolbar */}
-        <section className="sp-card sp-filter-bar" aria-label="Filter suppliers">
-          <div className="sp-search-wrap">
-            <Search size={16} className="sp-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search suppliers"
-              placeholder="Search by supplier name, code, email, or phone…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="sp-input sp-search-input"
-            />
-          </div>
-
-          {isSuperAdmin && (
-            <select
-              aria-label="Filter by company"
-              value={companyFilter}
-              onChange={(e) => setCompanyFilter(e.target.value)}
-              className="sp-input sp-filter-select"
-            >
-              <option value="all">All Companies</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "all" | "active" | "inactive")
-            }
-            className="sp-input sp-filter-select"
-          >
-            <option value="all">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </section>
-
-        <section className="sp-card sp-table-card" aria-label="Company suppliers">
-          {isLoading ? (
-            <div className="sp-table-state" role="status">
-              <Spinner size={20} />
-              <span>Loading suppliers…</span>
-            </div>
-          ) : loadError ? (
-            <div className="sp-table-state">
-              <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{loadError}</span>
+        <div className="sp-card sp-table-card sp-list-panel">
+          <section className="sp-toolbar" aria-label="Filter suppliers">
+            <div className="sp-toolbar-filters">
+              <div className="sp-toolbar-search">
+                <Search size={16} className="sp-toolbar-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search suppliers"
+                  placeholder="Search by supplier name, code, email, or phone…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="sp-input"
+                />
               </div>
+
+              {isSuperAdmin && (
+                <select
+                  aria-label="Filter by company"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                  className="sp-input sp-toolbar-select"
+                >
+                  <option value="all">All Companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as "all" | "active" | "inactive")
+                }
+                className="sp-input sp-toolbar-select"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
             </div>
-          ) : suppliers.length === 0 ? (
-            <div className="sp-table-state">
-              <span>
-                {hasActiveFilters
-                  ? "No suppliers match your search or status filter."
-                  : "No suppliers yet. Click \"Add Supplier\" to register your first vendor."}
-              </span>
-            </div>
-          ) : (
-            <div className="sp-table-wrap">
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Supplier</th>
-                    {isSuperAdmin && <th>Company</th>}
-                    <th>Contact Person</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                    <th>Status</th>
-                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {suppliers.map((supplier) => {
-                    const isBusy = pendingSupplierId === supplier.id;
-                    return (
-                      <tr key={supplier.id}>
-                        <td>
-                          <span className="sp-badge sp-badge-neutral">{supplier.code}</span>
-                        </td>
-                        <td className="sp-table-primary">{supplier.name}</td>
-                        {isSuperAdmin && (
-                          <td className="sp-table-secondary">
-                            {(supplier.company_id && companyNameById.get(supplier.company_id)) ?? "—"}
-                          </td>
-                        )}
-                        <td className="sp-table-secondary">{supplier.contact_person ?? "—"}</td>
-                        <td className="sp-table-secondary">{supplier.email ?? "—"}</td>
-                        <td className="sp-table-secondary">{supplier.phone ?? "—"}</td>
-                        <td>
-                          <span
-                            className={`sp-badge ${
-                              supplier.is_active ? "sp-badge-success" : "sp-badge-danger"
-                            }`}
-                          >
-                            {supplier.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                        {canWrite && (
-                        <td style={{ textAlign: "right" }}>
-                          <div className="sp-table-actions">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => openEditForm(supplier)}
-                              disabled={isBusy}
-                            >
-                              <Pencil size={13} aria-hidden="true" /> Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => handleToggleStatus(supplier)}
-                              disabled={isBusy}
-                            >
-                              {isBusy
-                                ? "Saving…"
-                                : supplier.is_active
-                                  ? "Deactivate"
-                                  : "Activate"}
-                            </Button>
-                          </div>
-                        </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <Pagination
-                page={page}
-                pageSize={pageSize}
-                totalItems={totalItems}
-                onPageChange={setPage}
-                onPageSizeChange={(next) => {
-                  setPageSize(next);
-                  setPage(1);
-                }}
+          </section>
+
+          <section aria-label="Company suppliers">
+            {isLoading ? (
+              <div role="status">
+                <p className="sp-loading-note">Loading suppliers…</p>
+                <TableSkeleton />
+              </div>
+            ) : loadError ? (
+              <div className="sp-list-note">
+                <div className="sp-alert sp-alert-danger" role="alert">
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+                  <span>{loadError}</span>
+                </div>
+              </div>
+            ) : suppliers.length === 0 ? (
+              <EmptyState
+                icon={<Truck size={22} />}
+                title={hasActiveFilters ? "No suppliers match your search or status filter." : "No suppliers yet."}
+                description={hasActiveFilters ? undefined : 'Click "Add Supplier" to register your first vendor.'}
               />
-            </div>
-          )}
-        </section>
+            ) : (
+              <>
+                <div className="sp-table-wrap">
+                  <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th role="columnheader">Code</th>
+                        <th role="columnheader">Supplier</th>
+                        {isSuperAdmin && <th role="columnheader">Company</th>}
+                        <th role="columnheader">Contact Person</th>
+                        <th role="columnheader">Email</th>
+                        <th role="columnheader">Phone</th>
+                        <th role="columnheader">Status</th>
+                        {canWrite && <th role="columnheader">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {suppliers.map((supplier) => {
+                        const isBusy = pendingSupplierId === supplier.id;
+                        return (
+                          <tr role="row" key={supplier.id}>
+                            <td role="cell" className="sp-rec-code" data-label="Code">
+                              <span className="sp-mono-code">{supplier.code}</span>
+                            </td>
+                            <td role="cell" className="sp-rec-lead"><strong>{supplier.name}</strong></td>
+                            {isSuperAdmin && (
+                              <td role="cell" className="sp-table-secondary is-wide" data-label="Company">
+                                {(supplier.company_id && companyNameById.get(supplier.company_id)) ?? "—"}
+                              </td>
+                            )}
+                            <td role="cell" className="sp-table-secondary" data-label="Contact Person">{supplier.contact_person ?? "—"}</td>
+                            <td role="cell" className="sp-table-secondary sp-rec-email is-wide" data-label="Email">{supplier.email ? <EmailText email={supplier.email} /> : "—"}</td>
+                            <td role="cell" className="sp-table-secondary sp-rec-phone" data-label="Phone">{supplier.phone ?? "—"}</td>
+                            <td role="cell" className="sp-rec-mark">
+                              <span
+                                className={`sp-badge ${
+                                  supplier.is_active ? "sp-badge-success" : "sp-badge-neutral"
+                                }`}
+                              >
+                                {supplier.is_active ? "Active" : "Inactive"}
+                              </span>
+                            </td>
+                            {canWrite && (
+                            <td role="cell" className="sp-doc-actions">
+                              <div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="sp-btn-sm"
+                                  onClick={() => openEditForm(supplier)}
+                                  disabled={isBusy}
+                                >
+                                  <Pencil size={13} aria-hidden="true" /> Edit
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="sp-btn-sm"
+                                  onClick={() => handleToggleStatus(supplier)}
+                                  disabled={isBusy}
+                                >
+                                  {isBusy
+                                    ? "Saving…"
+                                    : supplier.is_active
+                                      ? "Deactivate"
+                                      : "Activate"}
+                                </Button>
+                              </div>
+                            </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={totalItems}
+                  onPageChange={setPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next);
+                    setPage(1);
+                  }}
+                />
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

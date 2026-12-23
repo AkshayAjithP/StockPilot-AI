@@ -20,7 +20,6 @@ import {
   Button,
   Card,
   CardHeader,
-  DataTable,
   EmptyState,
   FilterBar,
   Input,
@@ -138,110 +137,112 @@ export function PurchaseHistoryTab({
     <div className="sp-inventory-stack">
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <div className="sp-stat-grid">
-        <StatCard label="Purchase Orders" value={history?.po_count ?? 0} isLoading={isLoading} />
-        <StatCard
-          label="Total Spend (excl. Cancelled)"
-          value={formatMoney(history?.total_amount ?? "0", history?.currency_code ?? "INR")}
-          tone="primary"
-          isLoading={isLoading}
-        />
-      </div>
-
-      <FilterBar>
-        {isSuperAdmin && (
-          <Select value={companyId} disabled>
-            <option value="">
-              {companyId
-                ? companies.find((c) => c.id === companyId)?.name ?? "Selected company"
-                : "All companies (use top filter)"}
-            </option>
+      <Card padding="none" className="sp-list-panel">
+        <FilterBar>
+          {isSuperAdmin && (
+            <Select value={companyId} disabled>
+              <option value="">
+                {companyId
+                  ? companies.find((c) => c.id === companyId)?.name ?? "Selected company"
+                  : "All companies (use top filter)"}
+              </option>
+            </Select>
+          )}
+          <Select
+            value={supplierFilter}
+            onChange={(e) => {
+              setSupplierFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All suppliers</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.code})
+              </option>
+            ))}
           </Select>
-        )}
-        <Select
-          value={supplierFilter}
-          onChange={(e) => {
-            setSupplierFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All suppliers</option>
-          {suppliers.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.code})
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={warehouseFilter}
-          onChange={(e) => {
-            setWarehouseFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All warehouses</option>
-          {warehouses.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name} ({w.code})
-            </option>
-          ))}
-        </Select>
-        <Input
-          type="date"
-          value={dateFrom}
-          onChange={(e) => {
-            setDateFrom(e.target.value);
-            setPage(1);
-          }}
-          className="sp-date-filter"
-          aria-label="From date"
-        />
-        <Input
-          type="date"
-          value={dateTo}
-          onChange={(e) => {
-            setDateTo(e.target.value);
-            setPage(1);
-          }}
-          className="sp-date-filter"
-          aria-label="To date"
-        />
-      </FilterBar>
+          <Select
+            value={warehouseFilter}
+            onChange={(e) => {
+              setWarehouseFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All warehouses</option>
+            {warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.code})
+              </option>
+            ))}
+          </Select>
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+            className="sp-date-filter"
+            aria-label="From date"
+          />
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+            className="sp-date-filter"
+            aria-label="To date"
+          />
+        </FilterBar>
 
-      <Card>
+        <div className="sp-list-summary">
+          <StatCard label="Purchase Orders" value={history?.po_count ?? 0} isLoading={isLoading} />
+          <StatCard
+            label="Total Spend (excl. Cancelled)"
+            value={formatMoney(history?.total_amount ?? "0", history?.currency_code ?? "INR")}
+            tone="primary"
+            isLoading={isLoading}
+          />
+        </div>
+
         <CardHeader title="Supplier & Date Purchase History" />
         {history && history.items.length === 0 ? (
           <EmptyState title="No purchase history found" description="Adjust filters or create a purchase order." />
         ) : (
           <>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>PO #</th>
-                  <th>Date</th>
-                  <th>Supplier</th>
-                  <th>Warehouse</th>
-                  <th>Status</th>
-                  <th className="sp-num-cell">Grand Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(history?.items ?? []).map((r) => (
-                  <tr key={r.id}>
-                    <td><strong className="sp-mono-code">{r.po_number}</strong></td>
-                    <td>{r.po_date}</td>
-                    <td>{r.supplier.name}</td>
-                    <td>{r.warehouse.name} ({r.warehouse.code})</td>
-                    <td>
-                      <StatusBadge variant={PO_STATUS_META[r.status].variant} dot>
-                        {PO_STATUS_META[r.status].label}
-                      </StatusBadge>
-                    </td>
-                    <td className="sp-num-cell">{formatMoney(r.grand_total, r.currency_code)}</td>
+            <div className="sp-table-wrap">
+              <table className="sp-table sp-ruled-list sp-record-table sp-history-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader">PO #</th>
+                    <th role="columnheader">Date</th>
+                    <th role="columnheader">Supplier</th>
+                    <th role="columnheader">Warehouse</th>
+                    <th role="columnheader">Status</th>
+                    <th role="columnheader" className="sp-num-cell">Grand Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
+                </thead>
+                <tbody role="rowgroup">
+                  {(history?.items ?? []).map((r) => (
+                    <tr role="row" key={r.id}>
+                      <td role="cell" className="sp-rec-lead"><strong className="sp-mono-code">{r.po_number}</strong></td>
+                      <td role="cell" className="sp-doc-date" data-label="Date">{r.po_date}</td>
+                      <td role="cell" className="sp-doc-party" data-label="Supplier">{r.supplier.name}</td>
+                      <td role="cell" className="sp-doc-site" data-label="Warehouse">{r.warehouse.name} <span>({r.warehouse.code})</span></td>
+                      <td role="cell" className="sp-rec-mark">
+                        <StatusBadge variant={PO_STATUS_META[r.status].variant} dot>
+                          {PO_STATUS_META[r.status].label}
+                        </StatusBadge>
+                      </td>
+                      <td role="cell" className="sp-num-cell" data-label="Grand Total">{formatMoney(r.grand_total, r.currency_code)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {history && (
               <Pagination
                 page={history.page}
@@ -254,12 +255,12 @@ export function PurchaseHistoryTab({
         )}
       </Card>
 
-      <Card>
+      <Card padding="none" className="sp-list-panel sp-list-panel-open">
         <CardHeader
           title="Product Unit Price History"
           description="Compare historical supplier prices across previous purchase orders."
         />
-        <div style={{ padding: "0 var(--space-4) var(--space-4)", maxWidth: 380 }}>
+        <div className="sp-list-picker">
           <SearchableSelect
             options={products.map((p) => ({ value: p.id, label: p.name, sublabel: p.sku }))}
             value={selectedProductId}
@@ -272,35 +273,37 @@ export function PurchaseHistoryTab({
           <EmptyState title="No PO history for this product" description="This product has not appeared on any purchase orders yet." />
         )}
         {selectedProductId && priceHistory.length > 0 && (
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>PO #</th>
-                <th>Supplier</th>
-                <th className="sp-num-cell">Ordered Qty</th>
-                <th className="sp-num-cell">Unit Price</th>
-                <th className="sp-num-cell">Line Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {priceHistory.map((r) => (
-                <tr key={`${r.purchase_order_id}-${r.po_date}-${r.unit_price}`}>
-                  <td>{r.po_date}</td>
-                  <td><span className="sp-mono-code">{r.po_number}</span></td>
-                  <td>{r.supplier.name}</td>
-                  <td className="sp-num-cell">{formatQty(r.ordered_qty)}</td>
-                  <td className="sp-num-cell">{formatMoney(r.unit_price, r.currency_code)}</td>
-                  <td className="sp-num-cell">{formatMoney(r.line_total, r.currency_code)}</td>
+          <div className="sp-table-wrap">
+            <table className="sp-table sp-ruled-list sp-record-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Date</th>
+                  <th role="columnheader">PO #</th>
+                  <th role="columnheader">Supplier</th>
+                  <th role="columnheader" className="sp-num-cell">Ordered Qty</th>
+                  <th role="columnheader" className="sp-num-cell">Unit Price</th>
+                  <th role="columnheader" className="sp-num-cell">Line Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </DataTable>
+              </thead>
+              <tbody role="rowgroup">
+                {priceHistory.map((r) => (
+                  <tr role="row" key={`${r.purchase_order_id}-${r.po_date}-${r.unit_price}`}>
+                    <td role="cell" className="sp-doc-date" data-label="Date">{r.po_date}</td>
+                    <td role="cell" data-label="PO #"><span className="sp-mono-code">{r.po_number}</span></td>
+                    <td role="cell" className="sp-doc-party" data-label="Supplier">{r.supplier.name}</td>
+                    <td role="cell" className="sp-num-cell" data-label="Ordered Qty">{formatQty(r.ordered_qty)}</td>
+                    <td role="cell" className="sp-num-cell" data-label="Unit Price">{formatMoney(r.unit_price, r.currency_code)}</td>
+                    <td role="cell" className="sp-num-cell" data-label="Line Total">{formatMoney(r.line_total, r.currency_code)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 
       {canAdmin && (
-        <Card>
+        <Card padding="none" className="sp-list-panel">
           <CardHeader
             title="Incoming Stock Reconciliation"
             description="Read-only check comparing inventory_balances.incoming_qty against outstanding Approved PO quantities."
@@ -311,7 +314,7 @@ export function PurchaseHistoryTab({
             }
           />
           {recon && (
-            <div style={{ padding: "0 var(--space-4) var(--space-4)" }}>
+            <div className="sp-list-note">
               <Alert variant={recon.mismatched_count === 0 ? "success" : "warning"}>
                 Checked {recon.checked_pairs} balance/PO pair(s).{" "}
                 {recon.mismatched_count === 0
@@ -319,31 +322,33 @@ export function PurchaseHistoryTab({
                   : `${recon.mismatched_count} discrepancy(ies) detected.`}
               </Alert>
               {recon.mismatched_count > 0 && (
-                <div style={{ marginTop: "var(--space-3)" }}>
-                  <DataTable>
-                    <thead>
-                      <tr>
-                        <th>Warehouse</th>
-                        <th>SKU</th>
-                        <th className="sp-num-cell">Balance Incoming</th>
-                        <th className="sp-num-cell">PO Outstanding</th>
-                        <th className="sp-num-cell">Difference</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recon.items
-                        .filter((i) => !i.is_reconciled)
-                        .map((r) => (
-                          <tr key={`${r.warehouse_id}-${r.product_id}`}>
-                            <td>{r.warehouse_code}</td>
-                            <td>{r.product_sku}</td>
-                            <td className="sp-num-cell">{formatQty(r.balance_incoming_qty)}</td>
-                            <td className="sp-num-cell">{formatQty(r.po_outstanding_qty)}</td>
-                            <td className="sp-num-cell">{formatQty(r.difference)}</td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </DataTable>
+                <div className="sp-lines-panel">
+                  <div className="sp-table-wrap">
+                    <table className="sp-table sp-ruled-list sp-record-table" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader">Warehouse</th>
+                          <th role="columnheader">SKU</th>
+                          <th role="columnheader" className="sp-num-cell">Balance Incoming</th>
+                          <th role="columnheader" className="sp-num-cell">PO Outstanding</th>
+                          <th role="columnheader" className="sp-num-cell">Difference</th>
+                        </tr>
+                      </thead>
+                      <tbody role="rowgroup">
+                        {recon.items
+                          .filter((i) => !i.is_reconciled)
+                          .map((r) => (
+                            <tr role="row" key={`${r.warehouse_id}-${r.product_id}`}>
+                              <td role="cell" className="sp-mono-code" data-label="Warehouse">{r.warehouse_code}</td>
+                              <td role="cell" className="sp-mono-code" data-label="SKU">{r.product_sku}</td>
+                              <td role="cell" className="sp-num-cell" data-label="Balance Incoming">{formatQty(r.balance_incoming_qty)}</td>
+                              <td role="cell" className="sp-num-cell" data-label="PO Outstanding">{formatQty(r.po_outstanding_qty)}</td>
+                              <td role="cell" className="sp-num-cell" data-label="Difference">{formatQty(r.difference)}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>

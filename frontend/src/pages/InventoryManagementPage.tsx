@@ -340,12 +340,12 @@ export function InventoryManagementPage() {
 
   if (!canRead) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <PageHeader
           title="Inventory"
           subtitle="Real-time stock visibility across all warehouse locations."
         />
-        <Card padding="lg" ariaLabel="Access denied">
+        <Card padding="none" ariaLabel="Access denied">
           <EmptyState
             icon={<ShieldAlert size={22} />}
             title="Access restricted"
@@ -392,6 +392,7 @@ export function InventoryManagementPage() {
       )}
 
       <Tabs
+        className="sp-tabs-joined"
         items={tabs}
         activeId={activeTab}
         onChange={setActiveTab}

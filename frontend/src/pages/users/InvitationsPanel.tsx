@@ -8,7 +8,7 @@ import {
   revokeInvitationRequest,
   type Invitation,
 } from "../../api/invitations";
-import { Button, Dialog, StatusBadge } from "../../components/ui";
+import { Button, Dialog, EmailText, EmptyState, StatusBadge, TableSkeleton } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import type { UserManagementMetadata } from "../../types/users";
 
@@ -201,30 +201,19 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
 
   return (
     <section
-      className="sp-card"
+      className="sp-card sp-table-card sp-list-panel"
       aria-label="User invitations"
-      style={{ marginTop: "var(--space-5)", overflow: "hidden" }}
     >
-      <div
-        style={{
-          padding: "var(--space-4)",
-          borderBottom: "1px solid var(--color-border)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "var(--space-3)",
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="sp-card-header">
         <div>
-          <h2 style={{ margin: 0, fontSize: "var(--text-base)", fontWeight: 600 }}>
+          <h2 className="sp-card-title">
             Invitations
           </h2>
-          <p style={{ margin: "2px 0 0", fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+          <p className="sp-card-desc">
             Send single-use activation links (expire after 72 hours)
           </p>
         </div>
-        <div style={{ display: "flex", gap: "var(--space-2)" }}>
+        <div className="sp-doc-buttons">
           <Button variant="secondary" onClick={() => void loadInvitations()} disabled={isLoading}>
             <RefreshCw size={14} aria-hidden="true" />
             <span>Refresh</span>
@@ -236,91 +225,100 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
         </div>
       </div>
 
-      <div style={{ padding: "var(--space-4)" }}>
-        {error && (
-          <div className="sp-alert sp-alert-danger" role="alert" style={{ marginBottom: "var(--space-3)" }}>
-            <AlertCircle size={16} aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
-        {notice && (
-          <div className="sp-alert sp-alert-success" role="status" style={{ marginBottom: "var(--space-3)" }}>
-            <CheckCircle2 size={16} aria-hidden="true" />
-            <span>{notice}</span>
-          </div>
-        )}
+      {(error || notice) && (
+        <div className="sp-list-note sp-inventory-stack">
+          {error && (
+            <div className="sp-alert sp-alert-danger" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+          {notice && (
+            <div className="sp-alert sp-alert-success" role="status">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{notice}</span>
+            </div>
+          )}
+        </div>
+      )}
 
-        {invitations.length === 0 ? (
-          <div style={{ padding: "var(--space-4)", textAlign: "center", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>
-            {isLoading ? "Loading invitations…" : "No invitations yet."}
+      {invitations.length === 0 ? (
+        isLoading ? (
+          <div>
+            <p className="sp-loading-note">Loading invitations…</p>
+            <TableSkeleton />
           </div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="sp-table" style={{ width: "100%" }}>
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Role</th>
-                  {isSuperAdmin && <th>Company</th>}
-                  <th>Status</th>
-                  <th>Delivery</th>
-                  <th>Expires</th>
-                  <th style={{ textAlign: "right" }}>Actions</th>
+          <EmptyState icon={<MailPlus size={22} />} title="No invitations yet." />
+        )
+      ) : (
+        <div className="sp-table-wrap">
+          <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Email</th>
+                <th role="columnheader">Role</th>
+                {isSuperAdmin && <th role="columnheader">Company</th>}
+                <th role="columnheader">Status</th>
+                <th role="columnheader">Delivery</th>
+                <th role="columnheader">Expires</th>
+                <th role="columnheader">Actions</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {invitations.map((inv) => (
+                <tr role="row" key={inv.id}>
+                  <td role="cell" className="sp-rec-lead"><strong><EmailText email={inv.email} /></strong></td>
+                  <td role="cell" data-label="Role">{ROLE_LABELS[inv.role] ?? inv.role}</td>
+                  {isSuperAdmin && <td role="cell" className="is-wide" data-label="Company">{inv.company_name ?? "—"}</td>}
+                  <td role="cell" className="sp-rec-mark">
+                    <StatusBadge variant={statusVariant(inv.status)} dot>
+                      {inv.status}
+                    </StatusBadge>
+                  </td>
+                  <td role="cell" data-label="Delivery">
+                    <StatusBadge variant={deliveryVariant(inv.delivery_status)}>
+                      {inv.delivery_status}
+                    </StatusBadge>
+                    {inv.delivery_error && (
+                      <div className="sp-delivery-error">
+                        {inv.delivery_error}
+                      </div>
+                    )}
+                  </td>
+                  <td role="cell" className="sp-doc-date" data-label="Expires">{new Date(inv.expires_at).toLocaleString()}</td>
+                  <td role="cell" className="sp-doc-actions">
+                    {inv.status === "PENDING" ? (
+                      <div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleResend(inv.id)}
+                          disabled={busyId === inv.id}
+                        >
+                          <RotateCcw size={13} aria-hidden="true" />
+                          <span>Resend</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleRevoke(inv.id)}
+                          disabled={busyId === inv.id}
+                        >
+                          <XCircle size={13} aria-hidden="true" />
+                          <span>Revoke</span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="sp-doc-meta">—</span>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {invitations.map((inv) => (
-                  <tr key={inv.id}>
-                    <td>{inv.email}</td>
-                    <td>{ROLE_LABELS[inv.role] ?? inv.role}</td>
-                    {isSuperAdmin && <td>{inv.company_name ?? "—"}</td>}
-                    <td>
-                      <StatusBadge variant={statusVariant(inv.status)} dot>
-                        {inv.status}
-                      </StatusBadge>
-                    </td>
-                    <td>
-                      <StatusBadge variant={deliveryVariant(inv.delivery_status)}>
-                        {inv.delivery_status}
-                      </StatusBadge>
-                      {inv.delivery_error && (
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--color-danger)" }}>
-                          {inv.delivery_error}
-                        </div>
-                      )}
-                    </td>
-                    <td>{new Date(inv.expires_at).toLocaleString()}</td>
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      {inv.status === "PENDING" ? (
-                        <div style={{ display: "inline-flex", gap: "var(--space-2)" }}>
-                          <Button
-                            variant="secondary"
-                            onClick={() => void handleResend(inv.id)}
-                            disabled={busyId === inv.id}
-                          >
-                            <RotateCcw size={13} aria-hidden="true" />
-                            <span>Resend</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() => void handleRevoke(inv.id)}
-                            disabled={busyId === inv.id}
-                          >
-                            <XCircle size={13} aria-hidden="true" />
-                            <span>Revoke</span>
-                          </Button>
-                        </div>
-                      ) : (
-                        <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-xs)" }}>—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Dialog
         open={modalOpen}
@@ -328,7 +326,7 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
         title="Invite User"
         description="Send a secure single-use invitation link to activate a new account."
       >
-        <form onSubmit={handleInviteSubmit} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <form onSubmit={handleInviteSubmit} className="sp-form-stack">
           {formError && (
             <div className="sp-alert sp-alert-danger" role="alert">
               <AlertCircle size={16} aria-hidden="true" />
@@ -336,7 +334,7 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
             </div>
           )}
 
-          <div className="sp-field" style={{ margin: 0 }}>
+          <div className="sp-field">
             <label htmlFor="invite-email" className="sp-label">Email address</label>
             <input
               id="invite-email"
@@ -350,7 +348,7 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
             />
           </div>
 
-          <div className="sp-field" style={{ margin: 0 }}>
+          <div className="sp-field">
             <label htmlFor="invite-role" className="sp-label">Role</label>
             <select
               id="invite-role"
@@ -371,7 +369,7 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
           </div>
 
           {isSuperAdmin && (
-            <div className="sp-field" style={{ margin: 0 }}>
+            <div className="sp-field">
               <label htmlFor="invite-company" className="sp-label">Company</label>
               <select
                 id="invite-company"
@@ -393,18 +391,18 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
           )}
 
           {role !== "company_admin" && (
-            <div className="sp-field" style={{ margin: 0 }}>
+            <div className="sp-field">
               <span className="sp-label">
                 {role === "warehouse_staff" ? "Assigned warehouse (select 1)" : "Assigned warehouses (select 1+)"}
               </span>
               {availableWarehouses.length === 0 ? (
-                <span style={{ fontSize: "var(--text-xs)", color: "var(--color-text-muted)" }}>
+                <span className="sp-field-hint">
                   No active warehouses available in your scope.
                 </span>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 160, overflowY: "auto" }}>
+                <div className="sp-choice-list">
                   {availableWarehouses.map((w) => (
-                    <label key={w.id} className="sp-checkbox-label" style={{ fontSize: "var(--text-sm)" }}>
+                    <label key={w.id} className="sp-checkbox-label">
                       <input
                         type={role === "warehouse_staff" ? "radio" : "checkbox"}
                         name="invite-warehouse"
@@ -420,7 +418,7 @@ export function InvitationsPanel({ metadata }: InvitationsPanelProps) {
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
+          <div className="sp-form-actions">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>

@@ -94,7 +94,7 @@ export function ProductImageUploader({
         </div>
         {canWrite ? (
           <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white hover:bg-slate-50 cursor-pointer">
+            <label className="sp-btn sp-btn-secondary sp-btn-sm">
               <Upload size={13} />
               <span>{busy ? "Uploading…" : present ? "Replace" : "Upload"}</span>
               <input

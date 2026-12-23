@@ -19,8 +19,7 @@ import {
   updateProductRequest,
   updateProductStatusRequest,
 } from "../api/products";
-import { Button, Pagination, StatusBadge } from "../components/ui";
-import { Spinner } from "../components/ui/Spinner";
+import { Button, EmptyState, Pagination, StatusBadge, TableSkeleton } from "../components/ui";
 import { UnitSelector } from "../components/ui/UnitSelector";
 import { ProductImageUploader } from "../components/products/ProductImageUploader";
 import { CUSTOM_UNIT_VALUE, isStandardUnit } from "../config/units";
@@ -225,20 +224,18 @@ export function ProductManagementPage() {
 
   if (!canManageMasterData) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <div className="sp-page-header">
           <h1 className="sp-page-title">Products</h1>
           <p className="sp-page-subtitle">Manage your company product catalog.</p>
         </div>
 
-        <section className="sp-card sp-placeholder-card" role="alert">
-          <div className="sp-placeholder-icon" aria-hidden="true">
-            <ShieldAlert size={24} />
-          </div>
-          <h2 className="sp-placeholder-title">Administrator access required</h2>
-          <p className="sp-placeholder-desc">
-            Only authenticated Super Admins or Company Admins can create, edit, or manage products.
-          </p>
+        <section className="sp-card-surface" role="alert">
+          <EmptyState
+            icon={<ShieldAlert size={22} />}
+            title="Administrator access required"
+            description="Only authenticated Super Admins or Company Admins can create, edit, or manage products."
+          />
         </section>
       </div>
     );
@@ -441,10 +438,10 @@ export function ProductManagementPage() {
     Boolean(searchQuery.trim()) || categoryFilter !== "all" || statusFilter !== "all";
 
   return (
-    <div>
+    <div className="sp-inventory-stack">
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <h1 className="sp-page-title sp-title-row">
             <span>Products</span>
             {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
           </h1>
@@ -474,17 +471,17 @@ export function ProductManagementPage() {
         )}
       </div>
 
-      <div className="sp-settings-stack">
+      <div className="sp-inventory-stack">
         {actionSuccess && (
           <div className="sp-alert sp-alert-success" role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
         {actionError && (
           <div className="sp-alert sp-alert-danger" role="alert">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
@@ -507,233 +504,240 @@ export function ProductManagementPage() {
               </div>
             </div>
 
-            <form className="sp-login-form sp-create-user-form" onSubmit={handleSubmit} noValidate>
+            <form className="sp-form-stack sp-record-form" onSubmit={handleSubmit} noValidate>
               {formError && (
                 <div className="sp-alert sp-alert-danger" role="alert">
-                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              <div className="sp-form-grid">
-                {isSuperAdmin && (
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Catalogue details</h3>
+                <div className="sp-form-grid">
+                  {isSuperAdmin && (
+                    <div className="sp-field">
+                      <label htmlFor="product-company" className="sp-label">
+                        Company <span className="sp-field-required">*</span>
+                      </label>
+                      <select
+                        id="product-company"
+                        value={companyId}
+                        onChange={(e) => {
+                          const nextCompId = e.target.value;
+                          setCompanyId(nextCompId);
+                          const firstCat = categories.find(
+                            (c) =>
+                              c.is_active &&
+                              (!nextCompId || !c.company_id || c.company_id === nextCompId)
+                          );
+                          setCategoryId(firstCat?.id ?? "");
+                          if (formErrors.companyId) {
+                            setFormErrors((prev) => ({ ...prev, companyId: undefined }));
+                          }
+                        }}
+                        className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
+                        disabled={isSaving || formMode === "edit"}
+                      >
+                        <option value="">Select company...</option>
+                        {companies
+                          .filter((c) => c.is_active || c.id === companyId)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </select>
+                      {formErrors.companyId && (
+                        <span className="sp-field-error" role="alert">
+                          {formErrors.companyId}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="sp-field">
-                    <label htmlFor="product-company" className="sp-label">
-                      Company <span className="sp-field-required">*</span>
+                    <label htmlFor="product-name" className="sp-label">
+                      Product name
                     </label>
-                    <select
-                      id="product-company"
-                      value={companyId}
+                    <input
+                      id="product-name"
+                      name="name"
+                      type="text"
+                      value={name}
                       onChange={(e) => {
-                        const nextCompId = e.target.value;
-                        setCompanyId(nextCompId);
-                        const firstCat = categories.find(
-                          (c) =>
-                            c.is_active &&
-                            (!nextCompId || !c.company_id || c.company_id === nextCompId)
-                        );
-                        setCategoryId(firstCat?.id ?? "");
-                        if (formErrors.companyId) {
-                          setFormErrors((prev) => ({ ...prev, companyId: undefined }));
-                        }
+                        setName(e.target.value);
+                        if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
                       }}
-                      className={`sp-input sp-select ${formErrors.companyId ? "sp-input-error" : ""}`}
-                      disabled={isSaving || formMode === "edit"}
-                    >
-                      <option value="">Select company...</option>
-                      {companies
-                        .filter((c) => c.is_active || c.id === companyId)
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </select>
-                    {formErrors.companyId && (
+                      placeholder="Industrial Barcode Scanner"
+                      className={`sp-input ${formErrors.name ? "sp-input-error" : ""}`}
+                      disabled={isSaving}
+                    />
+                    {formErrors.name && (
                       <span className="sp-field-error" role="alert">
-                        {formErrors.companyId}
+                        {formErrors.name}
                       </span>
                     )}
                   </div>
-                )}
-                <div className="sp-field">
-                  <label htmlFor="product-name" className="sp-label">
-                    Product name
-                  </label>
-                  <input
-                    id="product-name"
-                    name="name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      if (formErrors.name) setFormErrors((prev) => ({ ...prev, name: undefined }));
-                    }}
-                    placeholder="Industrial Barcode Scanner"
-                    className={`sp-input ${formErrors.name ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  />
-                  {formErrors.name && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.name}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="product-sku" className="sp-label">
-                    SKU / Product code
-                  </label>
-                  <div className="sp-sku-row">
-                    <input
-                      id="product-sku"
-                      name="sku"
-                      type="text"
-                      value={sku}
+                  <div className="sp-field">
+                    <label htmlFor="product-sku" className="sp-label">
+                      SKU / Product code
+                    </label>
+                    <div className="sp-sku-row">
+                      <input
+                        id="product-sku"
+                        name="sku"
+                        type="text"
+                        value={sku}
+                        onChange={(e) => {
+                          setSku(e.target.value);
+                          if (formErrors.sku) setFormErrors((prev) => ({ ...prev, sku: undefined }));
+                          if (skuError) setSkuError(null);
+                        }}
+                        placeholder="SP-CAT-XXXXXX"
+                        className={`sp-input ${formErrors.sku || skuError ? "sp-input-error" : ""}`}
+                        disabled={isSaving || isGeneratingSku}
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="sp-sku-btn"
+                        onClick={handleGenerateSku}
+                        isLoading={isGeneratingSku}
+                        disabled={isSaving}
+                      >
+                        Generate SKU
+                      </Button>
+                    </div>
+                    {formErrors.sku && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.sku}
+                      </span>
+                    )}
+                    {skuError && !formErrors.sku && (
+                      <span className="sp-field-error" role="alert">
+                        {skuError}
+                      </span>
+                    )}
+                  </div>
+                  <div className="sp-field">
+                    <label htmlFor="product-category" className="sp-label">
+                      Category
+                    </label>
+                    <select
+                      id="product-category"
+                      name="category_id"
+                      value={categoryId}
                       onChange={(e) => {
-                        setSku(e.target.value);
-                        if (formErrors.sku) setFormErrors((prev) => ({ ...prev, sku: undefined }));
-                        if (skuError) setSkuError(null);
+                        setCategoryId(e.target.value);
+                        if (formErrors.categoryId) {
+                          setFormErrors((prev) => ({ ...prev, categoryId: undefined }));
+                        }
                       }}
-                      placeholder="SP-CAT-XXXXXX"
-                      className={`sp-input ${formErrors.sku || skuError ? "sp-input-error" : ""}`}
-                      disabled={isSaving || isGeneratingSku}
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="sp-sku-btn"
-                      onClick={handleGenerateSku}
-                      isLoading={isGeneratingSku}
+                      className={`sp-input ${formErrors.categoryId ? "sp-input-error" : ""}`}
                       disabled={isSaving}
                     >
-                      Generate SKU
-                    </Button>
+                      <option value="">Select a category</option>
+                      {selectableCategories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                          {!cat.is_active ? " (Inactive)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {formErrors.categoryId && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.categoryId}
+                      </span>
+                    )}
                   </div>
-                  {formErrors.sku && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.sku}
-                    </span>
-                  )}
-                  {skuError && !formErrors.sku && (
-                    <span className="sp-field-error" role="alert">
-                      {skuError}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="product-category" className="sp-label">
-                    Category
-                  </label>
-                  <select
-                    id="product-category"
-                    name="category_id"
-                    value={categoryId}
-                    onChange={(e) => {
-                      setCategoryId(e.target.value);
-                      if (formErrors.categoryId) {
-                        setFormErrors((prev) => ({ ...prev, categoryId: undefined }));
-                      }
-                    }}
-                    className={`sp-input ${formErrors.categoryId ? "sp-input-error" : ""}`}
-                    disabled={isSaving}
-                  >
-                    <option value="">Select a category</option>
-                    {selectableCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                        {!cat.is_active ? " (Inactive)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {formErrors.categoryId && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.categoryId}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="product-unit" className="sp-label">
-                    Unit of measurement
-                  </label>
-                  <UnitSelector
-                    id="product-unit"
-                    value={unitSelection}
-                    customValue={customUnit}
-                    onChange={(nextSelection) => {
-                      setUnitSelection(nextSelection);
-                      if (formErrors.unitOfMeasure) {
-                        setFormErrors((prev) => ({ ...prev, unitOfMeasure: undefined }));
-                      }
-                    }}
-                    onCustomChange={(nextCustom) => {
-                      setCustomUnit(nextCustom);
-                      if (formErrors.unitOfMeasure) {
-                        setFormErrors((prev) => ({ ...prev, unitOfMeasure: undefined }));
-                      }
-                    }}
-                    hasError={Boolean(formErrors.unitOfMeasure)}
-                    disabled={isSaving}
-                  />
-                  {formErrors.unitOfMeasure && (
-                    <span className="sp-field-error" role="alert">
-                      {formErrors.unitOfMeasure}
-                    </span>
-                  )}
-                </div>
-
-                <div className="sp-field">
-                  <label htmlFor="product-barcode" className="sp-label">
-                    Barcode <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>(optional)</span>
-                  </label>
-                  <input
-                    id="product-barcode"
-                    name="barcode"
-                    type="text"
-                    value={barcode}
-                    onChange={(e) => setBarcode(e.target.value)}
-                    placeholder="0123456789012"
-                    className="sp-input"
-                    disabled={isSaving}
-                  />
-                </div>
-                {formMode === "edit" && editingProduct ? (
-                  <div className="sp-field" style={{ gridColumn: "1 / -1" }}>
-                    <label className="sp-label">Product Image</label>
-                    <ProductImageUploader
-                      productId={editingProduct.id}
-                      hasImage={Boolean(
-                        products.find((p) => p.id === editingProduct.id)?.has_image ??
-                          editingProduct.has_image,
-                      )}
-                      canWrite={canWrite}
-                      onChanged={() => {
-                        void loadProducts();
-                      }}
+                  <div className="sp-field is-wide">
+                    <label htmlFor="product-description" className="sp-label">
+                      Description <span className="sp-field-optional">(optional)</span>
+                    </label>
+                    <textarea
+                      id="product-description"
+                      name="description"
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Optional specifications or handling notes"
+                      className="sp-input sp-textarea"
+                      disabled={isSaving}
                     />
                   </div>
-                ) : null}
+                </div>
               </div>
 
-              <div className="sp-field">
-                <label htmlFor="product-description" className="sp-label">
-                  Description <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>(optional)</span>
-                </label>
-                <textarea
-                  id="product-description"
-                  name="description"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional specifications or handling notes"
-                  className="sp-input sp-textarea"
-                  disabled={isSaving}
-                />
+              <div className="sp-form-section">
+                <h3 className="sp-form-section-title">Unit and barcode</h3>
+                <div className="sp-form-grid">
+                  <div className="sp-field">
+                    <label htmlFor="product-unit" className="sp-label">
+                      Unit of measurement
+                    </label>
+                    <UnitSelector
+                      id="product-unit"
+                      value={unitSelection}
+                      customValue={customUnit}
+                      onChange={(nextSelection) => {
+                        setUnitSelection(nextSelection);
+                        if (formErrors.unitOfMeasure) {
+                          setFormErrors((prev) => ({ ...prev, unitOfMeasure: undefined }));
+                        }
+                      }}
+                      onCustomChange={(nextCustom) => {
+                        setCustomUnit(nextCustom);
+                        if (formErrors.unitOfMeasure) {
+                          setFormErrors((prev) => ({ ...prev, unitOfMeasure: undefined }));
+                        }
+                      }}
+                      hasError={Boolean(formErrors.unitOfMeasure)}
+                      disabled={isSaving}
+                    />
+                    {formErrors.unitOfMeasure && (
+                      <span className="sp-field-error" role="alert">
+                        {formErrors.unitOfMeasure}
+                      </span>
+                    )}
+                  </div>
+                  <div className="sp-field">
+                    <label htmlFor="product-barcode" className="sp-label">
+                      Barcode <span className="sp-field-optional">(optional)</span>
+                    </label>
+                    <input
+                      id="product-barcode"
+                      name="barcode"
+                      type="text"
+                      value={barcode}
+                      onChange={(e) => setBarcode(e.target.value)}
+                      placeholder="0123456789012"
+                      className="sp-input"
+                      disabled={isSaving}
+                    />
+                  </div>
+                  {formMode === "edit" && editingProduct ? (
+                    <div className="sp-field is-wide">
+                      <label className="sp-label">Product Image</label>
+                      <ProductImageUploader
+                        productId={editingProduct.id}
+                        hasImage={Boolean(
+                          products.find((p) => p.id === editingProduct.id)?.has_image ??
+                            editingProduct.has_image,
+                        )}
+                        canWrite={canWrite}
+                        onChanged={() => {
+                          void loadProducts();
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
-              <div className="sp-settings-actions sp-actions-row">
+              <div className="sp-form-actions">
+                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
+                  Cancel
+                </Button>
                 <Button type="submit" isLoading={isSaving}>
                   {isSaving
                     ? "Saving…"
@@ -741,215 +745,215 @@ export function ProductManagementPage() {
                       ? "Save changes"
                       : "Create product"}
                 </Button>
-                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
-                  Cancel
-                </Button>
               </div>
             </form>
           </section>
         )}
 
-        {/* Search and filter toolbar */}
-        <section className="sp-card sp-filter-bar" aria-label="Filter products">
-          <div className="sp-search-wrap">
-            <Search size={16} className="sp-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search products"
-              placeholder="Search by name, SKU, or barcode…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="sp-input sp-search-input"
-            />
-          </div>
-
-          {isSuperAdmin && (
-            <select
-              aria-label="Filter by company"
-              value={companyFilter}
-              onChange={(e) => setCompanyFilter(e.target.value)}
-              className="sp-input sp-filter-select"
-            >
-              <option value="all">All Companies</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <select
-            aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="sp-input sp-filter-select"
-          >
-            <option value="all">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-                {!cat.is_active ? " (Inactive)" : ""}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "all" | "active" | "inactive")
-            }
-            className="sp-input sp-filter-select"
-          >
-            <option value="all">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </section>
-
-        <section className="sp-card sp-table-card" aria-label="Company products">
-          {isLoading ? (
-            <div className="sp-table-state" role="status">
-              <Spinner size={20} />
-              <span>Loading products…</span>
-            </div>
-          ) : loadError ? (
-            <div className="sp-table-state">
-              <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{loadError}</span>
+        <div className="sp-card sp-table-card sp-list-panel">
+          <section className="sp-toolbar" aria-label="Filter products">
+            <div className="sp-toolbar-filters">
+              <div className="sp-toolbar-search">
+                <Search size={16} className="sp-toolbar-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search products"
+                  placeholder="Search by name, SKU, or barcode…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="sp-input"
+                />
               </div>
+
+              {isSuperAdmin && (
+                <select
+                  aria-label="Filter by company"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                  className="sp-input sp-toolbar-select"
+                >
+                  <option value="all">All Companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                aria-label="Filter by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="sp-input sp-toolbar-select"
+              >
+                <option value="all">All Categories</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                    {!cat.is_active ? " (Inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as "all" | "active" | "inactive")
+                }
+                className="sp-input sp-toolbar-select"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
             </div>
-          ) : products.length === 0 ? (
-            <div className="sp-table-state">
-              <span>
-                {hasActiveFilters
-                  ? "No products match your search or filters."
-                  : "No products yet. Click \"Add Product\" to add your first catalog item."}
-              </span>
-            </div>
-          ) : (
-            <div className="sp-table-wrap">
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>Product</th>
-                    {isSuperAdmin && <th>Company</th>}
-                    <th>SKU</th>
-                    <th>Category</th>
-                    <th>Unit</th>
-                    <th>Barcode</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map((product) => {
-                    const isBusy = pendingProductId === product.id;
-                    return (
-                      <tr key={product.id}>
-                        <td>
-                          <div className="flex items-center gap-2.5">
-                            {product.has_image ? (
-                              <img
-                                src={`/api/v1/products/${product.id}/image`}
-                                alt={product.name}
-                                className="w-9 h-9 rounded object-cover border border-slate-200 shrink-0"
-                              />
-                            ) : (
-                              <div
-                                className="w-9 h-9 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 text-slate-400"
-                                aria-hidden="true"
-                              >
-                                <Package size={15} />
-                              </div>
-                            )}
-                            <div>
-                              <div className="sp-table-primary">{product.name}</div>
-                              {product.description && (
-                                <div className="sp-table-subtext" title={product.description}>
-                                  {product.description}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        {isSuperAdmin && (
-                          <td className="sp-table-secondary">
-                            {(product.company_id && companyNameById.get(product.company_id)) ?? "—"}
-                          </td>
-                        )}
-                        <td>
-                          <span className="sp-badge sp-badge-neutral">{product.sku}</span>
-                        </td>
-                        <td className="sp-table-secondary">
-                          {product.category.name}
-                          {!product.category.is_active && (
-                            <span className="sp-self-tag" style={{ marginLeft: 6 }}>
-                              Inactive
-                            </span>
-                          )}
-                        </td>
-                        <td className="sp-table-secondary">{product.unit_of_measure}</td>
-                        <td className="sp-table-secondary">{product.barcode ?? "—"}</td>
-                        <td>
-                          <span
-                            className={`sp-badge ${
-                              product.is_active ? "sp-badge-success" : "sp-badge-danger"
-                            }`}
-                          >
-                            {product.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                        <td className="sp-table-secondary">{formatDate(product.created_at)}</td>
-                        {canWrite && (
-                        <td style={{ textAlign: "right" }}>
-                          <div className="sp-table-actions">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => openEditForm(product)}
-                              disabled={isBusy}
-                            >
-                              <Pencil size={13} aria-hidden="true" /> Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => handleToggleStatus(product)}
-                              disabled={isBusy}
-                            >
-                              {isBusy
-                                ? "Saving…"
-                                : product.is_active
-                                  ? "Deactivate"
-                                  : "Activate"}
-                            </Button>
-                          </div>
-                        </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <Pagination
-                page={page}
-                pageSize={pageSize}
-                totalItems={totalItems}
-                onPageChange={setPage}
-                onPageSizeChange={(next) => {
-                  setPageSize(next);
-                  setPage(1);
-                }}
+          </section>
+
+          <section aria-label="Company products">
+            {isLoading ? (
+              <div role="status">
+                <p className="sp-loading-note">Loading products…</p>
+                <TableSkeleton />
+              </div>
+            ) : loadError ? (
+              <div className="sp-list-note">
+                <div className="sp-alert sp-alert-danger" role="alert">
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+                  <span>{loadError}</span>
+                </div>
+              </div>
+            ) : products.length === 0 ? (
+              <EmptyState
+                icon={<Package size={22} />}
+                title={hasActiveFilters ? "No products match your search or filters." : "No products yet."}
+                description={hasActiveFilters ? undefined : 'Click "Add Product" to add your first catalog item.'}
               />
-            </div>
-          )}
-        </section>
+            ) : (
+              <>
+                <div className="sp-table-wrap">
+                  <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th role="columnheader">Product</th>
+                        {isSuperAdmin && <th role="columnheader">Company</th>}
+                        <th role="columnheader">SKU</th>
+                        <th role="columnheader">Category</th>
+                        <th role="columnheader">Unit</th>
+                        <th role="columnheader">Barcode</th>
+                        <th role="columnheader">Status</th>
+                        <th role="columnheader">Created</th>
+                        {canWrite && <th role="columnheader">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {products.map((product) => {
+                        const isBusy = pendingProductId === product.id;
+                        return (
+                          <tr role="row" key={product.id}>
+                            <td role="cell" className="sp-rec-lead">
+                              <div className="flex items-center gap-2.5">
+                                {product.has_image ? (
+                                  <img
+                                    src={`/api/v1/products/${product.id}/image`}
+                                    alt={product.name}
+                                    className="w-9 h-9 rounded object-cover border border-slate-200 shrink-0"
+                                  />
+                                ) : (
+                                  <div
+                                    className="w-9 h-9 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 text-slate-400"
+                                    aria-hidden="true"
+                                  >
+                                    <Package size={15} />
+                                  </div>
+                                )}
+                                <div>
+                                  <strong>{product.name}</strong>
+                                  {product.description && (
+                                    <div className="sp-table-subtext" title={product.description}>
+                                      {product.description}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            {isSuperAdmin && (
+                              <td role="cell" className="sp-table-secondary is-wide" data-label="Company">
+                                {(product.company_id && companyNameById.get(product.company_id)) ?? "—"}
+                              </td>
+                            )}
+                            <td role="cell" className="sp-rec-code" data-label="SKU">
+                              <span className="sp-mono-code">{product.sku}</span>
+                            </td>
+                            <td role="cell" className="sp-table-secondary" data-label="Category">
+                              {product.category.name}
+                              {!product.category.is_active && (
+                                <span className="sp-self-tag">
+                                  Inactive
+                                </span>
+                              )}
+                            </td>
+                            <td role="cell" className="sp-table-secondary" data-label="Unit">{product.unit_of_measure}</td>
+                            <td role="cell" className="sp-table-secondary sp-rec-code" data-label="Barcode">{product.barcode ?? "—"}</td>
+                            <td role="cell" className="sp-rec-mark">
+                              <span
+                                className={`sp-badge ${
+                                  product.is_active ? "sp-badge-success" : "sp-badge-neutral"
+                                }`}
+                              >
+                                {product.is_active ? "Active" : "Inactive"}
+                              </span>
+                            </td>
+                            <td role="cell" className="sp-table-secondary sp-doc-date" data-label="Created">{formatDate(product.created_at)}</td>
+                            {canWrite && (
+                            <td role="cell" className="sp-doc-actions">
+                              <div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="sp-btn-sm"
+                                  onClick={() => openEditForm(product)}
+                                  disabled={isBusy}
+                                >
+                                  <Pencil size={13} aria-hidden="true" /> Edit
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="sp-btn-sm"
+                                  onClick={() => handleToggleStatus(product)}
+                                  disabled={isBusy}
+                                >
+                                  {isBusy
+                                    ? "Saving…"
+                                    : product.is_active
+                                      ? "Deactivate"
+                                      : "Activate"}
+                                </Button>
+                              </div>
+                            </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={totalItems}
+                  onPageChange={setPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next);
+                    setPage(1);
+                  }}
+                />
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

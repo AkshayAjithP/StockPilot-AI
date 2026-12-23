@@ -71,7 +71,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       )}
       <h3 className="sp-empty-title">{title}</h3>
       {description && <p className="sp-empty-desc">{description}</p>}
-      {action && <div style={{ marginTop: "var(--space-2)" }}>{action}</div>}
+      {action && <div className="sp-empty-action">{action}</div>}
     </div>
   );
 }
@@ -93,16 +93,12 @@ export function Skeleton({ width = "100%", height = "14px" }: SkeletonProps) {
 
 export function TableSkeleton({ rows = 4, columns = 5 }: { rows?: number; columns?: number }) {
   return (
-    <div style={{ padding: "var(--space-4) var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+    <div className="sp-table-skeleton">
       {Array.from({ length: rows }).map((_, rIdx) => (
         <div
           key={rIdx}
-          style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            gap: "var(--space-4)",
-            alignItems: "center",
-          }}
+          className="sp-table-skeleton-row"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: columns }).map((__, cIdx) => (
             <Skeleton key={cIdx} height={cIdx === 0 ? "18px" : "14px"} width={cIdx === columns - 1 ? "70%" : "90%"} />

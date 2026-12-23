@@ -122,8 +122,8 @@ export function ActiveSessionsSection() {
 
   return (
     <section className="sp-card" aria-labelledby="active-sessions-heading">
-      <div className="sp-settings-card-header" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
+      <div className="sp-settings-card-header">
+        <div className="sp-sessions-title">
           <div className="sp-settings-icon" aria-hidden="true">
             <MonitorSmartphone size={18} />
           </div>
@@ -137,7 +137,7 @@ export function ActiveSessionsSection() {
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+        <div className="sp-sessions-tools">
           <Button
             variant="secondary"
             size="sm"
@@ -161,18 +161,18 @@ export function ActiveSessionsSection() {
         </div>
       </div>
 
-      <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+      <div className="sp-sessions-body">
         {feedback && (
           <div className="sp-alert sp-alert-success" role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{feedback}</span>
           </div>
         )}
 
         {error && (
           <div className="sp-alert sp-alert-danger" role="alert">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "0.75rem" }}>
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+            <div className="sp-alert-row">
               <span>{error}</span>
               <Button variant="secondary" size="sm" onClick={loadSessions}>
                 Retry
@@ -182,7 +182,7 @@ export function ActiveSessionsSection() {
         )}
 
         {loading ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }} aria-busy="true" aria-label="Loading active sessions">
+          <div className="sp-session-loading" aria-busy="true" aria-label="Loading active sessions">
             <Skeleton height="72px" />
             <Skeleton height="72px" />
           </div>
@@ -193,58 +193,37 @@ export function ActiveSessionsSection() {
             description="No active sessions are currently associated with your account."
           />
         ) : (
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+          <ul className="sp-session-list">
             {sessions.map((session) => {
               const isBusy = busySessionId === session.id;
               return (
-                <li
-                  key={session.id}
-                  style={{
-                    border: "1px solid var(--sp-border, #e2e8f0)",
-                    borderRadius: "0.625rem",
-                    padding: "0.875rem 1rem",
-                    display: "flex",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: "1rem",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start", minWidth: 0 }}>
-                    <div
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: "0.5rem",
-                        background: "var(--sp-surface-muted, #f1f5f9)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
+                <li key={session.id} className={session.is_current ? "is-current" : undefined}>
+                  <div className="sp-session">
+                    <div className="sp-session-icon">
                       <DeviceIcon platform={session.platform} />
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <strong style={{ fontSize: "0.9375rem" }}>
+                    <div className="sp-session-text">
+                      <div className="sp-title-row">
+                        <strong>
                           {session.device_description}
                         </strong>
                         {session.is_current && (
                           <StatusBadge variant="success">Current session</StatusBadge>
                         )}
                       </div>
-                      <div style={{ fontSize: "0.8125rem", color: "var(--sp-text-muted, #64748b)", marginTop: "0.25rem" }}>
+                      <div>
                         {session.browser} · {session.platform}
                         {session.ip_address ? ` · IP ${session.ip_address}` : ""}
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "var(--sp-text-muted, #64748b)", marginTop: "0.25rem" }}>
-                        Signed in: {formatTimestamp(session.created_at)} · Last active: {formatTimestamp(session.last_activity_at)} · Expires: {formatTimestamp(session.expires_at)}
+                      <div className="sp-doc-meta">
+                        <span className="sp-nowrap">Signed in: {formatTimestamp(session.created_at)}</span> ·{" "}
+                        <span className="sp-nowrap">Last active: {formatTimestamp(session.last_activity_at)}</span> ·{" "}
+                        <span className="sp-nowrap">Expires: {formatTimestamp(session.expires_at)}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ flexShrink: 0 }}>
+                  <div className="sp-session-action">
                     <Button
                       variant={session.is_current ? "secondary" : "danger"}
                       size="sm"

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, FolderTree } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, ApiError } from "../../api/client";
-import { Alert, Button, Card, EmptyState, Input, Select, StatusBadge } from "../ui";
+import { Alert, Button, EmptyState, Input, Select, StatusBadge, TableSkeleton } from "../ui";
 
 export interface CategoryTreeNode {
   id: string;
@@ -95,26 +95,26 @@ export function CategoryTreeView({ companyId, canWrite, onChanged }: Props) {
     return (
       <div key={node.id}>
         <div
-          className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 border-b border-slate-100 hover:bg-slate-50"
+          className="sp-tree-row"
           style={{ paddingLeft: `${12 + depth * 22}px` }}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="sp-tree-name">
             {hasChildren ? (
               <button
                 type="button"
-                className="text-slate-500 hover:text-slate-800"
+                className="sp-tree-toggle"
                 aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
                 onClick={() => setExpanded((p) => ({ ...p, [node.id]: !isExpanded }))}
               >
                 {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </button>
             ) : (
-              <span className="w-[15px]" />
+              <span className="sp-tree-spacer" />
             )}
-            <span className="font-medium text-sm text-slate-900">{node.name}</span>
-            <span className="font-mono text-xs text-slate-500">{node.code}</span>
+            <strong>{node.name}</strong>
+            <span className="sp-mono-code">{node.code}</span>
             <StatusBadge variant="neutral">{node.product_count} products</StatusBadge>
-            {!node.is_active ? <StatusBadge variant="warning">Inactive</StatusBadge> : null}
+            {!node.is_active ? <StatusBadge variant="neutral">Inactive</StatusBadge> : null}
           </div>
 
           {canWrite ? (
@@ -142,8 +142,8 @@ export function CategoryTreeView({ companyId, canWrite, onChanged }: Props) {
   }
 
   return (
-    <Card className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="sp-tree">
+      <div className="sp-tree-bar">
         <Input
           placeholder="Search category tree by name or code..."
           value={search}
@@ -154,10 +154,17 @@ export function CategoryTreeView({ companyId, canWrite, onChanged }: Props) {
         </Button>
       </div>
 
-      {error ? <Alert variant="danger">{error}</Alert> : null}
+      {error ? (
+        <div className="sp-list-note">
+          <Alert variant="danger">{error}</Alert>
+        </div>
+      ) : null}
 
       {loading ? (
-        <div className="p-6 text-center text-sm text-slate-500">Loading category hierarchy…</div>
+        <div>
+          <p className="sp-loading-note">Loading category hierarchy…</p>
+          <TableSkeleton />
+        </div>
       ) : tree.length === 0 ? (
         <EmptyState
           icon={<FolderTree size={22} />}
@@ -165,10 +172,10 @@ export function CategoryTreeView({ companyId, canWrite, onChanged }: Props) {
           description="Create categories to organize your catalog into parent and child groups."
         />
       ) : (
-        <div className="border border-slate-200 rounded-md overflow-hidden">
+        <div className="sp-tree-rows">
           {tree.map((node) => renderNode(node, 0))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

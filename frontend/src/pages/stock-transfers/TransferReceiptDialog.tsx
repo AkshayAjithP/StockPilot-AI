@@ -109,34 +109,53 @@ export function TransferReceiptDialog({
       >
         <div className="sp-inventory-stack">
           {error && <Alert variant="danger">{error}</Alert>}
-          <div className="sp-po-lines-scroll">
-            <table className="sp-table">
-              <thead>
-                <tr><th>Product</th><th className="sp-num-cell">Dispatched</th><th className="sp-num-cell">Prev Rec.</th><th className="sp-num-cell">In Transit</th><th style={{ width: 105 }}>Accept</th><th style={{ width: 105 }}>Reject</th><th style={{ minWidth: 160 }}>Rejection Reason</th></tr>
+          <div className="sp-table-wrap sp-lines-panel">
+            <table className="sp-table sp-ruled-list sp-receipt-lines" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Product</th>
+                  <th role="columnheader" className="sp-num-cell sp-rule-left">Dispatched</th>
+                  <th role="columnheader" className="sp-num-cell">Prev Rec.</th>
+                  <th role="columnheader" className="sp-num-cell">In Transit</th>
+                  <th role="columnheader" className="sp-receipt-qty sp-rule-left">Accept</th>
+                  <th role="columnheader" className="sp-receipt-qty">Reject</th>
+                  <th role="columnheader" className="sp-receipt-reason">Rejection Reason</th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {transfer.lines.map((ln) => {
                   const d = drafts.find((x) => x.id === ln.id);
                   if (!d) return null;
                   return (
-                    <tr key={ln.id}>
-                      <td><strong>{ln.product.name}</strong><div className="sp-muted sp-mono-code">{ln.product.sku} · {ln.uom}</div></td>
-                      <td className="sp-num-cell">{formatQty(ln.dispatched_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.received_accepted_qty)}</td>
-                      <td className="sp-num-cell">{formatQty(ln.in_transit_qty)}</td>
-                      <td><Input type="number" min="0" step="0.0001" value={d.accepted} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, accepted: e.target.value } : x)))} /></td>
-                      <td><Input type="number" min="0" step="0.0001" value={d.rejected} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, rejected: e.target.value } : x)))} /></td>
-                      <td><Input placeholder={Number(d.rejected) > 0 ? "Required..." : "Optional"} value={d.reason} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, reason: e.target.value } : x)))} /></td>
+                    <tr role="row" key={ln.id}>
+                      <td role="cell" className="sp-line-product">
+                        <strong>{ln.product.name}</strong>
+                        <div><span className="sp-mono-code">{ln.product.sku}</span> · {ln.uom}</div>
+                      </td>
+                      <td role="cell" className="sp-num-cell is-third sp-line-ordered sp-rule-left" data-label="Dispatched">{formatQty(ln.dispatched_qty)}</td>
+                      <td role="cell" className="sp-num-cell is-third" data-label="Prev Rec.">{formatQty(ln.received_accepted_qty)}</td>
+                      <td role="cell" className="sp-num-cell is-third sp-line-remaining" data-label="In Transit">{formatQty(ln.in_transit_qty)}</td>
+                      <td role="cell" className="sp-receipt-accept sp-rule-left" data-label="Accept"><Input type="number" min="0" step="0.0001" value={d.accepted} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, accepted: e.target.value } : x)))} /></td>
+                      <td role="cell" className="sp-receipt-reject" data-label="Reject"><Input type="number" min="0" step="0.0001" value={d.rejected} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, rejected: e.target.value } : x)))} /></td>
+                      <td role="cell" className="sp-receipt-reason" data-label="Rejection Reason"><Input placeholder={Number(d.rejected) > 0 ? "Required..." : "Optional"} value={d.reason} onChange={(e) => setDrafts((p) => p.map((x) => (x.id === ln.id ? { ...x, reason: e.target.value } : x)))} /></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-          <FormField label="Receipt Notes"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></FormField>
-          <div className="sp-po-summary-box">
-            <div className="sp-po-summary-row"><span>Total Accepted (TRANSFER_IN)</span><strong className="sp-qty-pos">{totalAcc}</strong></div>
-            <div className="sp-po-summary-row"><span>Total Rejected (no stock added)</span><strong className="sp-qty-neg">{totalRej}</strong></div>
+          <div className="sp-receipt-under">
+            <FormField label="Receipt Notes"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></FormField>
+            <dl className="sp-doc-totals">
+              <div>
+                <dt>Total Accepted (TRANSFER_IN)</dt>
+                <dd className="sp-qty-pos">{totalAcc}</dd>
+              </div>
+              <div>
+                <dt>Total Rejected (no stock added)</dt>
+                <dd className="sp-qty-neg">{totalRej}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </Dialog>

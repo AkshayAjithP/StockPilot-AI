@@ -16,9 +16,8 @@ import {
   updateCategoryStatusRequest,
 } from "../api/categories";
 import { listCompaniesRequest } from "../api/companies";
-import { AutocompleteInput, Button, Pagination, StatusBadge } from "../components/ui";
+import { AutocompleteInput, Button, EmptyState, Pagination, StatusBadge, TableSkeleton } from "../components/ui";
 import { CategoryTreeView } from "../components/categories/CategoryTreeView";
-import { Spinner } from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import type { Category } from "../types/categories";
 import type { ManagedCompany } from "../types/companies";
@@ -139,20 +138,18 @@ export function CategoryManagementPage() {
 
   if (!canManageMasterData) {
     return (
-      <div>
+      <div className="sp-inventory-stack">
         <div className="sp-page-header">
           <h1 className="sp-page-title">Categories</h1>
           <p className="sp-page-subtitle">Manage product categories across your organization.</p>
         </div>
 
-        <section className="sp-card sp-placeholder-card" role="alert">
-          <div className="sp-placeholder-icon" aria-hidden="true">
-            <ShieldAlert size={24} />
-          </div>
-          <h2 className="sp-placeholder-title">Administrator access required</h2>
-          <p className="sp-placeholder-desc">
-            Only authenticated Super Admins or Company Admins can create, edit, or manage categories.
-          </p>
+        <section className="sp-card-surface" role="alert">
+          <EmptyState
+            icon={<ShieldAlert size={22} />}
+            title="Administrator access required"
+            description="Only authenticated Super Admins or Company Admins can create, edit, or manage categories."
+          />
         </section>
       </div>
     );
@@ -283,10 +280,10 @@ export function CategoryManagementPage() {
   }
 
   return (
-    <div>
+    <div className="sp-inventory-stack">
       <div className="sp-page-header sp-page-header-row">
         <div>
-          <h1 className="sp-page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <h1 className="sp-page-title sp-title-row">
             <span>Categories</span>
             {!canWrite && <StatusBadge variant="neutral">Read-only</StatusBadge>}
           </h1>
@@ -316,17 +313,17 @@ export function CategoryManagementPage() {
         )}
       </div>
 
-      <div className="sp-settings-stack">
+      <div className="sp-inventory-stack">
         {actionSuccess && (
           <div className="sp-alert sp-alert-success" role="status">
-            <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionSuccess}</span>
           </div>
         )}
 
         {actionError && (
           <div className="sp-alert sp-alert-danger" role="alert">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
@@ -349,10 +346,10 @@ export function CategoryManagementPage() {
               </div>
             </div>
 
-            <form className="sp-login-form sp-create-user-form" onSubmit={handleSubmit} noValidate>
+            <form className="sp-form-stack sp-record-form" onSubmit={handleSubmit} noValidate>
               {formError && (
                 <div className="sp-alert sp-alert-danger" role="alert">
-                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                   <span>{formError}</span>
                 </div>
               )}
@@ -446,7 +443,7 @@ export function CategoryManagementPage() {
 
               <div className="sp-field">
                 <label htmlFor="category-description" className="sp-label">
-                  Description <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>(optional)</span>
+                  Description <span className="sp-field-optional">(optional)</span>
                 </label>
                 <textarea
                   id="category-description"
@@ -460,7 +457,10 @@ export function CategoryManagementPage() {
                 />
               </div>
 
-              <div className="sp-settings-actions sp-actions-row">
+              <div className="sp-form-actions">
+                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
+                  Cancel
+                </Button>
                 <Button type="submit" isLoading={isSaving}>
                   {isSaving
                     ? "Saving…"
@@ -468,15 +468,12 @@ export function CategoryManagementPage() {
                       ? "Save changes"
                       : "Create category"}
                 </Button>
-                <Button type="button" variant="secondary" onClick={closeForm} disabled={isSaving}>
-                  Cancel
-                </Button>
               </div>
             </form>
           </section>
         )}
 
-        <section className="sp-card sp-table-card" aria-label="Company categories">
+        <section className="sp-card sp-table-card sp-list-panel" aria-label="Company categories">
           {isSuperAdmin && (
             <div className="sp-toolbar">
               <div className="sp-toolbar-filters">
@@ -496,7 +493,7 @@ export function CategoryManagementPage() {
               </div>
             </div>
           )}
-          <div className="flex items-center gap-2 px-4 pt-3">
+          <div className="sp-view-toggle">
             <Button
               variant={viewMode === "list" ? "primary" : "secondary"}
               size="sm"
@@ -513,102 +510,104 @@ export function CategoryManagementPage() {
             </Button>
           </div>
           {viewMode === "tree" ? (
-            <div className="p-4">
-              <CategoryTreeView
-                companyId={isSuperAdmin ? companyFilter : undefined}
-                canWrite={canWrite}
-              />
-            </div>
+            <CategoryTreeView
+              companyId={isSuperAdmin ? companyFilter : undefined}
+              canWrite={canWrite}
+            />
           ) : isLoading ? (
-            <div className="sp-table-state" role="status">
-              <Spinner size={20} />
-              <span>Loading categories…</span>
+            <div role="status">
+              <p className="sp-loading-note">Loading categories…</p>
+              <TableSkeleton />
             </div>
           ) : loadError ? (
-            <div className="sp-table-state">
+            <div className="sp-list-note">
               <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
                 <span>{loadError}</span>
               </div>
             </div>
           ) : categories.length === 0 ? (
-            <div className="sp-table-state">
-              <span>No categories yet. Click &ldquo;Add Category&rdquo; to create your first category.</span>
-            </div>
+            <EmptyState
+              icon={<FolderKanban size={22} />}
+              title="No categories yet."
+              description="Click “Add Category” to create your first category."
+            />
           ) : (
-            <div className="sp-table-wrap">
-              <table className="sp-table">
-                <thead>
-                  <tr>
-                    <th>Category</th>
-                    {isSuperAdmin && <th>Company</th>}
-                    <th>Code</th>
-                    <th>Description</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                    {canWrite && <th style={{ textAlign: "right" }}>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {categories.map((category) => {
-                    const isBusy = pendingCategoryId === category.id;
-                    return (
-                      <tr key={category.id}>
-                        <td className="sp-table-primary">{category.name}</td>
-                        {isSuperAdmin && (
-                          <td className="sp-table-secondary">
-                            {(category.company_id && companyNameById.get(category.company_id)) ?? "—"}
+            <>
+              <div className="sp-table-wrap">
+                <table className="sp-table sp-ruled-list sp-doc-table sp-master-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader">Category</th>
+                      {isSuperAdmin && <th role="columnheader">Company</th>}
+                      <th role="columnheader">Code</th>
+                      <th role="columnheader">Description</th>
+                      <th role="columnheader">Status</th>
+                      <th role="columnheader">Created</th>
+                      {canWrite && <th role="columnheader">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {categories.map((category) => {
+                      const isBusy = pendingCategoryId === category.id;
+                      return (
+                        <tr role="row" key={category.id}>
+                          <td role="cell" className="sp-rec-lead"><strong>{category.name}</strong></td>
+                          {isSuperAdmin && (
+                            <td role="cell" className="sp-table-secondary is-wide" data-label="Company">
+                              {(category.company_id && companyNameById.get(category.company_id)) ?? "—"}
+                            </td>
+                          )}
+                          <td role="cell" className="sp-rec-code" data-label="Code">
+                            <span className="sp-mono-code">{category.code}</span>
                           </td>
-                        )}
-                        <td>
-                          <span className="sp-badge sp-badge-neutral">{category.code}</span>
-                        </td>
-                        <td className="sp-table-secondary sp-table-desc" title={category.description ?? undefined}>
-                          {category.description ?? "—"}
-                        </td>
-                        <td>
-                          <span
-                            className={`sp-badge ${
-                              category.is_active ? "sp-badge-success" : "sp-badge-danger"
-                            }`}
-                          >
-                            {category.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                        <td className="sp-table-secondary">{formatDate(category.created_at)}</td>
-                        {canWrite && (
-                        <td style={{ textAlign: "right" }}>
-                          <div className="sp-table-actions">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => openEditForm(category)}
-                              disabled={isBusy}
+                          <td role="cell" className="sp-table-secondary sp-table-desc is-wide" data-label="Description" title={category.description ?? undefined}>
+                            {category.description ?? "—"}
+                          </td>
+                          <td role="cell" className="sp-rec-mark">
+                            <span
+                              className={`sp-badge ${
+                                category.is_active ? "sp-badge-success" : "sp-badge-neutral"
+                              }`}
                             >
-                              <Pencil size={13} aria-hidden="true" /> Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="sp-btn-sm"
-                              onClick={() => handleToggleStatus(category)}
-                              disabled={isBusy}
-                            >
-                              {isBusy
-                                ? "Saving…"
-                                : category.is_active
-                                  ? "Deactivate"
-                                  : "Activate"}
-                            </Button>
-                          </div>
-                        </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                              {category.is_active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td role="cell" className="sp-table-secondary sp-doc-date" data-label="Created">{formatDate(category.created_at)}</td>
+                          {canWrite && (
+                          <td role="cell" className="sp-doc-actions">
+                            <div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="sp-btn-sm"
+                                onClick={() => openEditForm(category)}
+                                disabled={isBusy}
+                              >
+                                <Pencil size={13} aria-hidden="true" /> Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="sp-btn-sm"
+                                onClick={() => handleToggleStatus(category)}
+                                disabled={isBusy}
+                              >
+                                {isBusy
+                                  ? "Saving…"
+                                  : category.is_active
+                                    ? "Deactivate"
+                                    : "Activate"}
+                              </Button>
+                            </div>
+                          </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
               <Pagination
                 page={page}
                 pageSize={pageSize}
@@ -619,7 +618,7 @@ export function CategoryManagementPage() {
                   setPage(1);
                 }}
               />
-            </div>
+            </>
           )}
         </section>
       </div>

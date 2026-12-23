@@ -7,7 +7,7 @@ import {
   validateInvitationTokenRequest,
   type InvitationValidateResponse,
 } from "../api/invitations";
-import { BrandMark } from "../components/ui/BrandMark";
+import { AccessLayout } from "../components/auth/AccessLayout";
 import { Button } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Spinner";
 
@@ -103,125 +103,118 @@ export function AcceptInvitationPage() {
   }
 
   return (
-    <div className="sp-login-page">
-      <main className="sp-login-main" style={{ width: "100%" }}>
-        <div className="sp-login-card" style={{ maxWidth: 460, margin: "0 auto" }}>
-          <div style={{ marginBottom: "var(--space-4)" }}>
-            <BrandMark />
-          </div>
-          <h1 className="sp-login-heading">Accept invitation</h1>
+    <AccessLayout>
+      <h1 className="sp-login-heading">Accept invitation</h1>
 
-          {isValidating ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "var(--space-4) 0" }}>
-              <Spinner size={20} />
-              <span>Validating invitation…</span>
-            </div>
-          ) : validateError ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} aria-hidden="true" />
-                <span>{validateError}</span>
-              </div>
-              <Link to="/login" className="sp-btn sp-btn-secondary" style={{ textAlign: "center" }}>
-                Go to sign in
-              </Link>
-            </div>
-          ) : success ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <div className="sp-alert sp-alert-success" role="status">
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{success}</span>
-              </div>
-              <Link to="/login" className="sp-btn sp-btn-primary" style={{ textAlign: "center" }}>
-                Sign in
-              </Link>
-            </div>
-          ) : details ? (
-            <form className="sp-login-form" onSubmit={handleSubmit} noValidate>
-              <p className="sp-login-subtitle">
-                You&apos;ve been invited to join <strong>{details.company_name}</strong> as{" "}
-                <strong>{formatRole(details.role)}</strong> ({details.email}).
-              </p>
-
-              {formError && (
-                <div className="sp-alert sp-alert-danger" role="alert">
-                  <AlertCircle size={18} aria-hidden="true" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <div className="sp-field">
-                <label htmlFor="invite-full-name" className="sp-label">
-                  Full name
-                </label>
-                <input
-                  id="invite-full-name"
-                  type="text"
-                  className="sp-input"
-                  placeholder="Enter your full name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="sp-field">
-                <label htmlFor="invite-new-password" className="sp-label">
-                  New password
-                </label>
-                <div className="sp-input-wrap">
-                  <input
-                    id="invite-new-password"
-                    type={showNew ? "text" : "password"}
-                    autoComplete="new-password"
-                    className="sp-input sp-input-has-end"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    disabled={isSubmitting}
-                  />
-                  <button
-                    type="button"
-                    className="sp-input-end-btn"
-                    onClick={() => setShowNew((p) => !p)}
-                    aria-label={showNew ? "Hide new password" : "Show new password"}
-                  >
-                    {showNew ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="sp-field">
-                <label htmlFor="invite-confirm-password" className="sp-label">
-                  Confirm password
-                </label>
-                <div className="sp-input-wrap">
-                  <input
-                    id="invite-confirm-password"
-                    type={showConfirm ? "text" : "password"}
-                    autoComplete="new-password"
-                    className="sp-input sp-input-has-end"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={isSubmitting}
-                  />
-                  <button
-                    type="button"
-                    className="sp-input-end-btn"
-                    onClick={() => setShowConfirm((p) => !p)}
-                    aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
-                  >
-                    {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              <Button type="submit" fullWidth isLoading={isSubmitting}>
-                {isSubmitting ? "Activating account…" : "Activate account"}
-              </Button>
-            </form>
-          ) : null}
+      {isValidating ? (
+        <div className="sp-login-state">
+          <Spinner size={20} />
+          <span>Validating invitation…</span>
         </div>
-      </main>
-    </div>
+      ) : validateError ? (
+        <div className="sp-login-result">
+          <div className="sp-alert sp-alert-danger" role="alert">
+            <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+            <span>{validateError}</span>
+          </div>
+          <Link to="/login" className="sp-btn sp-btn-secondary">
+            Go to sign in
+          </Link>
+        </div>
+      ) : success ? (
+        <div className="sp-login-result">
+          <div className="sp-alert sp-alert-success" role="status">
+            <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
+            <span>{success}</span>
+          </div>
+          <Link to="/login" className="sp-btn sp-btn-primary">
+            Sign in
+          </Link>
+        </div>
+      ) : details ? (
+        <form className="sp-login-form" onSubmit={handleSubmit} noValidate>
+          <p className="sp-login-subtitle">
+            You&apos;ve been invited to join <strong>{details.company_name}</strong> as{" "}
+            <strong>{formatRole(details.role)}</strong> ({details.email}).
+          </p>
+
+          {formError && (
+            <div className="sp-alert sp-alert-danger" role="alert">
+              <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="sp-field">
+            <label htmlFor="invite-full-name" className="sp-label">
+              Full name
+            </label>
+            <input
+              id="invite-full-name"
+              type="text"
+              className="sp-input"
+              placeholder="Enter your full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              disabled={isSubmitting}
+            />
+          </div>
+
+          <div className="sp-field">
+            <label htmlFor="invite-new-password" className="sp-label">
+              New password
+            </label>
+            <div className="sp-input-wrap">
+              <input
+                id="invite-new-password"
+                type={showNew ? "text" : "password"}
+                autoComplete="new-password"
+                className="sp-input sp-input-has-end"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <button
+                type="button"
+                className="sp-input-end-btn"
+                onClick={() => setShowNew((p) => !p)}
+                aria-label={showNew ? "Hide new password" : "Show new password"}
+              >
+                {showNew ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="sp-field">
+            <label htmlFor="invite-confirm-password" className="sp-label">
+              Confirm password
+            </label>
+            <div className="sp-input-wrap">
+              <input
+                id="invite-confirm-password"
+                type={showConfirm ? "text" : "password"}
+                autoComplete="new-password"
+                className="sp-input sp-input-has-end"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                disabled={isSubmitting}
+              />
+              <button
+                type="button"
+                className="sp-input-end-btn"
+                onClick={() => setShowConfirm((p) => !p)}
+                aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
+              >
+                {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+
+          <Button type="submit" fullWidth isLoading={isSubmitting}>
+            {isSubmitting ? "Activating account…" : "Activate account"}
+          </Button>
+        </form>
+      ) : null}
+    </AccessLayout>
   );
 }

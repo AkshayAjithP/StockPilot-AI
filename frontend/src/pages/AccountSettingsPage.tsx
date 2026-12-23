@@ -123,7 +123,7 @@ export function AccountSettingsPage() {
   }
 
   return (
-    <div>
+    <div className="sp-inventory-stack">
       <div className="sp-page-header">
         <h1 className="sp-page-title">Account Settings</h1>
         <p className="sp-page-subtitle">
@@ -148,21 +148,7 @@ export function AccountSettingsPage() {
             </div>
           </div>
 
-          <form className="sp-login-form sp-settings-form" onSubmit={handleUsernameSubmit} noValidate>
-            {emailSuccess && (
-              <div className="sp-alert sp-alert-success" role="status">
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{emailSuccess}</span>
-              </div>
-            )}
-
-            {emailError && (
-              <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{emailError}</span>
-              </div>
-            )}
-
+          <form className="sp-form-stack sp-settings-form" onSubmit={handleUsernameSubmit} noValidate>
             <div className="sp-field">
               <label htmlFor="account-email" className="sp-label">
                 New username (email address)
@@ -184,6 +170,20 @@ export function AccountSettingsPage() {
                 placeholder="name@company.com"
               />
             </div>
+
+            {emailSuccess && (
+              <div className="sp-alert sp-alert-success" role="status">
+                <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
+                <span>{emailSuccess}</span>
+              </div>
+            )}
+
+            {emailError && (
+              <div className="sp-alert sp-alert-danger" role="alert">
+                <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+                <span>{emailError}</span>
+              </div>
+            )}
 
             <div className="sp-settings-actions">
               <Button type="submit" isLoading={isSavingEmail}>
@@ -209,21 +209,7 @@ export function AccountSettingsPage() {
             </div>
           </div>
 
-          <form className="sp-login-form sp-settings-form" onSubmit={handlePasswordSubmit} noValidate>
-            {passwordSuccess && (
-              <div className="sp-alert sp-alert-success" role="status">
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{passwordSuccess}</span>
-              </div>
-            )}
-
-            {passwordFormError && (
-              <div className="sp-alert sp-alert-danger" role="alert">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                <span>{passwordFormError}</span>
-              </div>
-            )}
-
+          <form className="sp-form-stack sp-settings-form" onSubmit={handlePasswordSubmit} noValidate>
             <div className="sp-field">
               <label htmlFor="current-password" className="sp-label">
                 Current password
@@ -340,6 +326,20 @@ export function AccountSettingsPage() {
                 </span>
               )}
             </div>
+
+            {passwordSuccess && (
+              <div className="sp-alert sp-alert-success" role="status">
+                <CheckCircle2 size={18} className="sp-alert-icon" aria-hidden="true" />
+                <span>{passwordSuccess}</span>
+              </div>
+            )}
+
+            {passwordFormError && (
+              <div className="sp-alert sp-alert-danger" role="alert">
+                <AlertCircle size={18} className="sp-alert-icon" aria-hidden="true" />
+                <span>{passwordFormError}</span>
+              </div>
+            )}
 
             <div className="sp-settings-actions">
               <Button type="submit" isLoading={isSavingPassword}>

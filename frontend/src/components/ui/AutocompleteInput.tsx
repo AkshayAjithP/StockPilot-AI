@@ -149,7 +149,7 @@ export function AutocompleteInput({
   const showDropdown = isOpen && !disabled && filtered.length > 0;
 
   return (
-    <div className="sp-combobox" ref={containerRef} style={{ position: "relative", width: "100%" }}>
+    <div className="sp-combobox sp-autocomplete" ref={containerRef}>
       <input
         {...rest}
         ref={inputRef}
@@ -184,7 +184,6 @@ export function AutocompleteInput({
           id={listboxId}
           role="listbox"
           className="sp-combobox-popover"
-          style={{ maxHeight: 220, overflowY: "auto" }}
         >
           <div className="sp-combobox-list">
             {filtered.map((item, idx) => {
