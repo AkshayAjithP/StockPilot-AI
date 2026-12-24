@@ -144,7 +144,18 @@ def test_ai_pdf_inline_streaming_and_allowlist(client: TestClient, test_db_sessi
     assert r_pdf.headers["content-type"] == "application/pdf"
     assert "inline" in r_pdf.headers["content-disposition"]
     assert r_pdf.headers["x-content-type-options"] == "nosniff"
+    assert r_pdf.headers["x-frame-options"] == "SAMEORIGIN"
+    assert r_pdf.headers["content-security-policy"] == "frame-ancestors 'self'"
     assert r_pdf.content.startswith(b"%PDF-")
+
+    # All four registered PDFs return valid inline PDFs with same-origin framing headers
+    for code in ("SP-KB-01", "SP-KB-02", "SP-KB-03", "SP-KB-04"):
+        r_doc = client.get(f"/api/v1/ai/documents/{code}")
+        assert r_doc.status_code == 200
+        assert r_doc.headers["content-type"] == "application/pdf"
+        assert r_doc.headers["x-frame-options"] == "SAMEORIGIN"
+        assert r_doc.headers["content-security-policy"] == "frame-ancestors 'self'"
+        assert r_doc.content.startswith(b"%PDF-")
 
     # Attachment download mode
     r_dl = client.get("/api/v1/ai/documents/SP-KB-01?download=true")

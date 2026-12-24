@@ -285,5 +285,7 @@ def view_ai_document_pdf(
             "Content-Disposition": f'{disposition}; filename="{spec.filename}"',
             "Cache-Control": "private, max-age=3600",
             "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "SAMEORIGIN",
+            "Content-Security-Policy": "frame-ancestors 'self'",
         },
     )
