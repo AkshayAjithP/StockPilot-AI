@@ -9,8 +9,12 @@ Security guarantees:
 
 from __future__ import annotations
 
+import base64
 import json
+import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -28,6 +32,77 @@ from app.services.document_storage_service import (
 )
 
 router = APIRouter(prefix="/ai", tags=["AI Assistant (RAG)"])
+
+_METADATA_IDENTITY_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/"
+    "instance/service-accounts/default/identity"
+)
+_OIDC_EXPIRY_SKEW_SECONDS = 60.0
+_OIDC_FALLBACK_TTL_SECONDS = 300.0
+_OIDC_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
+_OIDC_CACHE_LOCK = threading.Lock()
+
+
+def clear_oidc_token_cache() -> None:
+    """Clear cached Cloud Run OIDC identity tokens (used by unit tests)."""
+    with _OIDC_CACHE_LOCK:
+        _OIDC_TOKEN_CACHE.clear()
+
+
+def _extract_jwt_expiry(token: str) -> float:
+    parts = token.split(".")
+    if len(parts) != 3:
+        return time.monotonic() + _OIDC_FALLBACK_TTL_SECONDS
+    try:
+        payload_b64 = parts[1]
+        padding = "=" * (-len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64 + padding))
+        exp_wall = float(payload.get("exp", 0))
+        ttl = exp_wall - time.time() - _OIDC_EXPIRY_SKEW_SECONDS
+        if ttl <= 0:
+            return time.monotonic()
+        return time.monotonic() + ttl
+    except Exception:
+        return time.monotonic() + _OIDC_FALLBACK_TTL_SECONDS
+
+
+def _get_cloud_run_id_token(audience: str) -> str:
+    """Fetch and cache a Google OIDC identity token from the Cloud Run metadata server.
+
+    Never logs or exposes token contents.
+    """
+    now = time.monotonic()
+    with _OIDC_CACHE_LOCK:
+        cached = _OIDC_TOKEN_CACHE.get(audience)
+        if cached is not None and cached[1] > now:
+            return cached[0]
+
+    encoded_aud = urllib.parse.quote(audience, safe="")
+    meta_url = f"{_METADATA_IDENTITY_URL}?audience={encoded_aud}&format=full"
+    req = urllib.request.Request(
+        meta_url,
+        headers={"Metadata-Flavor": "Google"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            token = resp.read().decode("utf-8").strip()
+    except (TimeoutError, urllib.error.URLError, urllib.error.HTTPError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Failed to acquire AI service authentication token.",
+        ) from exc
+
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Failed to acquire AI service authentication token.",
+        )
+
+    expires_at = _extract_jwt_expiry(token)
+    with _OIDC_CACHE_LOCK:
+        _OIDC_TOKEN_CACHE[audience] = (token, expires_at)
+    return token
 
 
 class AiAskIn(BaseModel):
@@ -83,12 +158,16 @@ def _call_ai_service(
             detail="AI Assistant service is not configured.",
         )
 
-    url = f"{settings.ai_service_url.rstrip('/')}{path}"
+    base_url = settings.ai_service_url.rstrip("/")
+    url = f"{base_url}{path}"
     data = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {
         "X-Internal-Service-Token": token,
         "Accept": "application/json",
     }
+    if settings.environment.lower() == "production":
+        id_token = _get_cloud_run_id_token(base_url)
+        headers["Authorization"] = f"Bearer {id_token}"
     if data is not None:
         headers["Content-Type"] = "application/json"
 

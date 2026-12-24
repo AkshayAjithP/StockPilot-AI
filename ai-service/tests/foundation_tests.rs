@@ -48,6 +48,37 @@ fn config_debug_redacts_secrets() {
 }
 
 #[test]
+fn config_port_precedence_and_host_default() {
+    // 1. Default: host=127.0.0.1, port=8090
+    let default_cfg = test_config();
+    assert_eq!(default_cfg.host, "127.0.0.1");
+    assert_eq!(default_cfg.port, 8090);
+
+    // 2. Cloud Run PORT fallback when AI_SERVICE_PORT is unset
+    let port_vars: HashMap<&str, &str> = HashMap::from([
+        ("DATABASE_URL", "postgresql://u:p@127.0.0.1:5433/db"),
+        ("AI_INTERNAL_TOKEN", "super-secret-internal-token-12345"),
+        ("AI_SERVICE_HOST", "0.0.0.0"),
+        ("PORT", "8080"),
+    ]);
+    let port_cfg = AppConfig::from_lookup(|k| port_vars.get(k).map(|v| (*v).to_string()))
+        .expect("valid PORT config");
+    assert_eq!(port_cfg.host, "0.0.0.0");
+    assert_eq!(port_cfg.port, 8080);
+
+    // 3. AI_SERVICE_PORT overrides PORT
+    let override_vars: HashMap<&str, &str> = HashMap::from([
+        ("DATABASE_URL", "postgresql://u:p@127.0.0.1:5433/db"),
+        ("AI_INTERNAL_TOKEN", "super-secret-internal-token-12345"),
+        ("AI_SERVICE_PORT", "9091"),
+        ("PORT", "8080"),
+    ]);
+    let override_cfg = AppConfig::from_lookup(|k| override_vars.get(k).map(|v| (*v).to_string()))
+        .expect("valid override config");
+    assert_eq!(override_cfg.port, 9091);
+}
+
+#[test]
 fn normalize_sqlalchemy_psycopg_url() {
     assert_eq!(
         normalize_postgres_url("postgresql+psycopg://u:p@host:5432/db"),

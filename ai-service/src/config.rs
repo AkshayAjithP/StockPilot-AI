@@ -86,12 +86,19 @@ impl AppConfig {
             .filter(|v| !v.trim().is_empty())
             .unwrap_or_else(|| "127.0.0.1".to_string());
 
-        let port = match get("AI_SERVICE_PORT") {
-            Some(raw) if !raw.trim().is_empty() => raw
+        // Port precedence: AI_SERVICE_PORT -> PORT (Cloud Run) -> 8090
+        let port = match get("AI_SERVICE_PORT").filter(|v| !v.trim().is_empty()) {
+            Some(raw) => raw
                 .trim()
                 .parse::<u16>()
                 .map_err(|_| ConfigError::Invalid("AI_SERVICE_PORT", raw))?,
-            _ => 8090,
+            None => match get("PORT").filter(|v| !v.trim().is_empty()) {
+                Some(raw) => raw
+                    .trim()
+                    .parse::<u16>()
+                    .map_err(|_| ConfigError::Invalid("PORT", raw))?,
+                None => 8090,
+            },
         };
 
         let database_url = get("DATABASE_URL")

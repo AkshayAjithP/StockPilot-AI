@@ -225,3 +225,90 @@ def test_ai_pdf_gcs_storage_backend_mocked(client: TestClient, test_db_session: 
         assert "secret-bucket-name" not in r_404.text
     finally:
         client.app.dependency_overrides.pop(get_settings, None)
+
+
+def test_ai_service_oidc_iam_auth_caching_local_and_failure(monkeypatch):
+    import base64
+    import io
+    import json
+    import time
+    import urllib.error
+    import urllib.request
+    from fastapi import HTTPException
+
+    def _make_jwt(exp: int) -> str:
+        hdr = base64.urlsafe_b64encode(b'{"alg":"RS256"}').rstrip(b"=").decode()
+        pay = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode()).rstrip(b"=").decode()
+        return f"{hdr}.{pay}.sig"
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    ai_route.clear_oidc_token_cache()
+
+    # 1. Local development: never calls metadata server, omits Authorization header
+    seen_local = []
+
+    def fake_local_urlopen(req, timeout=10):
+        seen_local.append(req)
+        assert "metadata.google.internal" not in req.full_url
+        assert req.get_header("Authorization") is None
+        assert req.get_header("X-internal-service-token") == "internal-secret-token"
+        return _FakeResp(b'{"documents": []}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_local_urlopen)
+    dev_settings = Settings(
+        environment="development",
+        ai_service_url="http://127.0.0.1:8090",
+        ai_internal_token="internal-secret-token",
+    )
+    assert ai_route._call_ai_service(dev_settings, method="GET", path="/internal/v1/documents") == {"documents": []}
+    assert len(seen_local) == 1
+
+    # 2. Production: fetches OIDC ID token with exact audience, sends Bearer + X-Internal-Service-Token, and caches
+    meta_calls = 0
+    prod_token = _make_jwt(int(time.time()) + 3600)
+    prod_url = "https://stockpilot-ai-service-abc-as.a.run.app"
+
+    def fake_prod_urlopen(req, timeout=10):
+        nonlocal meta_calls
+        if "metadata.google.internal" in req.full_url:
+            meta_calls += 1
+            assert req.get_header("Metadata-flavor") == "Google"
+            assert "audience=https%3A%2F%2Fstockpilot-ai-service-abc-as.a.run.app" in req.full_url
+            return _FakeResp(prod_token.encode())
+        assert req.full_url == f"{prod_url}/internal/v1/documents"
+        assert req.get_header("Authorization") == f"Bearer {prod_token}"
+        assert req.get_header("X-internal-service-token") == "internal-secret-token"
+        return _FakeResp(b'{"documents": []}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_prod_urlopen)
+    prod_settings = Settings(
+        environment="production",
+        ai_service_url=f"{prod_url}/",
+        ai_internal_token="internal-secret-token",
+    )
+    ai_route._call_ai_service(prod_settings, method="GET", path="/internal/v1/documents")
+    ai_route._call_ai_service(prod_settings, method="GET", path="/internal/v1/documents")
+    assert meta_calls == 1  # Token served from cache on second request
+
+    # 3. Metadata server failure fails closed with clean HTTP 503 (never calls AI service unauthenticated)
+    ai_route.clear_oidc_token_cache()
+
+    def fake_meta_fail(req, timeout=10):
+        if "metadata.google.internal" in req.full_url:
+            raise urllib.error.URLError("metadata unreachable")
+        raise AssertionError("Must not call AI service without OIDC token in production")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_meta_fail)
+    try:
+        ai_route._call_ai_service(prod_settings, method="GET", path="/internal/v1/documents")
+        raise AssertionError("Expected HTTPException(503)")
+    except HTTPException as exc:
+        assert exc.status_code == 503
+        assert prod_token not in exc.detail
+    finally:
+        ai_route.clear_oidc_token_cache()

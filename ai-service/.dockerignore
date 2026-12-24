@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+target/
+eval/
+tests/
+.git/
+.gitignore
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+.DS_Store
