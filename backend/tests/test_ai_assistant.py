@@ -312,3 +312,20 @@ def test_ai_service_oidc_iam_auth_caching_local_and_failure(monkeypatch):
         assert prod_token not in exc.detail
     finally:
         ai_route.clear_oidc_token_cache()
+
+
+def test_ai_knowledge_registry_covers_all_four_documents():
+    from app.services.document_storage_service import KNOWLEDGE_DOCUMENT_REGISTRY
+
+    expected = {
+        "SP-KB-01": ("01-stockpilot-system-overview.pdf", 30),
+        "SP-KB-02": ("02-stockpilot-inventory-operations.pdf", 13),
+        "SP-KB-03": ("03-stockpilot-administration-master-data-access-control.pdf", 11),
+        "SP-KB-04": ("04-stockpilot-procurement-sales-order-management.pdf", 8),
+    }
+    assert set(KNOWLEDGE_DOCUMENT_REGISTRY.keys()) == set(expected.keys())
+    for code, (filename, pages) in expected.items():
+        spec = KNOWLEDGE_DOCUMENT_REGISTRY[code]
+        assert spec.filename == filename
+        assert spec.page_count == pages
+        assert spec.scope == "GLOBAL"

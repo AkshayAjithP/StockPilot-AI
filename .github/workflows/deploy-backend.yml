@@ -85,6 +85,6 @@ jobs:
             --service-account="${RUNTIME_SERVICE_ACCOUNT}" \
             --allow-unauthenticated \
             --port=8080 \
-            --set-secrets="DATABASE_URL=DATABASE_URL:2" \
-            --set-env-vars="^@^ENVIRONMENT=production@DEBUG=false@COOKIE_SECURE=true@COOKIE_SAMESITE=lax@SESSION_COOKIE_NAME=__session@FRONTEND_BASE_URL=https://${GCP_PROJECT_ID}.web.app@CORS_ORIGINS=https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:2,AI_INTERNAL_TOKEN=AI_INTERNAL_TOKEN:1" \
+            --set-env-vars="^@^ENVIRONMENT=production@DEBUG=false@COOKIE_SECURE=true@COOKIE_SAMESITE=lax@SESSION_COOKIE_NAME=__session@FRONTEND_BASE_URL=https://${GCP_PROJECT_ID}.web.app@CORS_ORIGINS=https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com@AI_SERVICE_URL=https://stockpilot-ai-service-obt7hlkdka-as.a.run.app@DOCUMENT_STORAGE_BACKEND=gcs@DOCUMENT_STORAGE_GCS_BUCKET=stockpilot-ai-knowledge-prod@DOCUMENT_STORAGE_GCS_PREFIX=knowledge-base" \
             --quiet
