@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { NAV_ITEMS } from "../../config/navigation";
 import { useAuth } from "../../context/AuthContext";
 import { WarehouseProvider } from "../../context/WarehouseContext";
+import { FloatingAiLauncher } from "./FloatingAiLauncher";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 
@@ -51,6 +52,8 @@ export function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+
+      <FloatingAiLauncher hidden={mobileMenuOpen} />
     </div>
     </WarehouseProvider>
   );

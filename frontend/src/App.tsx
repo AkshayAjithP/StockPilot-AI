@@ -5,6 +5,7 @@ import { NAV_ITEMS } from "./config/navigation";
 import { AuthProvider } from "./context/AuthContext";
 import { AcceptInvitationPage } from "./pages/AcceptInvitationPage";
 import { AccountSettingsPage } from "./pages/AccountSettingsPage";
+import { AIAssistantPage } from "./pages/AIAssistantPage";
 import { AuditLogsPage } from "./pages/AuditLogsPage";
 import { CategoryManagementPage } from "./pages/CategoryManagementPage";
 import { CompanyManagementPage } from "./pages/CompanyManagementPage";
@@ -51,7 +52,8 @@ export function AppRoutes() {
       item.path !== "/dashboard/reports" &&
       item.path !== "/dashboard/valuation" &&
       item.path !== "/dashboard/audit-logs" &&
-      item.path !== "/dashboard/settings"
+      item.path !== "/dashboard/settings" &&
+      item.path !== "/dashboard/ai-assistant"
   );
 
   return (
@@ -89,6 +91,7 @@ export function AppRoutes() {
           <Route path="tracking" element={<TrackingPage />} />
           <Route path="locations" element={<LocationsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="ai-assistant" element={<AIAssistantPage />} />
           <Route path="settings" element={<SettingsPage />} />
           {placeholderItems.map((item) => (
             <Route

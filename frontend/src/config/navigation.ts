@@ -14,6 +14,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
   Truck,
   Undo2,
   Users,
@@ -210,6 +211,15 @@ export const NAV_ITEMS: NavItem[] = [
     section: "Administration",
     description: "Immutable activity and security audit trail.",
     allowedRoles: ["superadmin", "company_admin", "warehouse_manager"],
+  },
+  {
+    id: "ai-assistant",
+    label: "AI Assistant",
+    path: "/dashboard/ai-assistant",
+    icon: Sparkles,
+    section: "Core",
+    description: "Grounded Q&A assistant backed by StockPilot documentation.",
+    allowedRoles: ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
   },
   {
     id: "settings",

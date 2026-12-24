@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     password_reset_max_requests: int = Field(default=5, ge=1, le=100)
     password_reset_window_minutes: int = Field(default=15, ge=1, le=1440)
 
+    # AI RAG internal service integration (Phase E)
+    ai_service_url: str = "http://127.0.0.1:8090"
+    ai_internal_token: str = ""
+    ai_request_timeout_seconds: int = Field(default=30, ge=1, le=120)
+
+    # Knowledge document storage (local filesystem in dev, private GCS in prod)
+    document_storage_backend: Literal["local", "gcs"] = "local"
+    document_storage_gcs_bucket: str = ""
+    document_storage_gcs_prefix: str = "knowledge-base"
+
     # Controlled initial seed values (provided via environment, never hardcoded secrets)
     seed_company_name: str = "Northstar Logistics"
     seed_company_slug: str = "northstar-logistics"

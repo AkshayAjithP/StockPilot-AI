@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.routes import (
     advanced_reports,
+    ai,
     audit_logs,
     auth,
     categories,
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(companies.router, prefix=settings.api_v1_prefix)
     app.include_router(audit_logs.router, prefix=settings.api_v1_prefix)
     app.include_router(settings_routes.router, prefix=settings.api_v1_prefix)
+    app.include_router(ai.router, prefix=settings.api_v1_prefix)
 
     return app
 

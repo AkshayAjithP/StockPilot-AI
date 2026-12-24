@@ -1,0 +1,237 @@
+[
+  {
+    "id": "E01",
+    "category": "direct_factual",
+    "question": "What roles exist in StockPilot and what is each role's scope?",
+    "expected_docs": ["SP-KB-01", "SP-KB-03"],
+    "expected_keywords": ["superadmin", "company_admin", "warehouse_manager", "warehouse_staff"],
+    "expect_answer": true,
+    "notes": "Direct factual question about the four RBAC roles."
+  },
+  {
+    "id": "E02",
+    "category": "direct_factual",
+    "question": "What technology stack does StockPilot use for backend, frontend, and database?",
+    "expected_docs": ["SP-KB-01"],
+    "expected_keywords": ["FastAPI", "React", "PostgreSQL"],
+    "expect_answer": true,
+    "notes": "Direct factual question targeting SP-KB-01 Technology stack."
+  },
+  {
+    "id": "E03",
+    "category": "exact_http_error",
+    "question": "If a Company Admin uploads a valid 2 MB PNG product image in production, will it be saved to Cloud Run's ephemeral local disk or rejected with HTTP 503?",
+    "expected_docs": ["SP-KB-02"],
+    "expected_pages": {"SP-KB-02": [2, 3]},
+    "expected_keywords": ["503"],
+    "expect_answer": true,
+    "notes": "Exact HTTP error + production limitation question; SP-KB-02 p.3 and SP-KB-01 p.28 are key evidence."
+  },
+  {
+    "id": "E04",
+    "category": "technical_identifier",
+    "question": "What do the flags track_batches, track_serials, and track_expiry control on a product record?",
+    "expected_docs": ["SP-KB-02"],
+    "expected_keywords": ["track_batches", "track_serials", "track_expiry"],
+    "expect_answer": true,
+    "notes": "Exact column/field identifier lookup."
+  },
+  {
+    "id": "E05",
+    "category": "business_workflow",
+    "question": "How does StockPilot handle over-receiving on a Goods Receipt and what override fields are recorded?",
+    "expected_docs": ["SP-KB-04", "SP-KB-01"],
+    "expected_keywords": ["over_receive", "override"],
+    "expect_answer": true,
+    "notes": "Procurement workflow with override metadata."
+  },
+  {
+    "id": "E06",
+    "category": "business_workflow",
+    "question": "How does Sales Order approval handle insufficient stock and overrides?",
+    "expected_docs": ["SP-KB-04"],
+    "expected_keywords": ["insufficient", "override"],
+    "expect_answer": true,
+    "notes": "Sales workflow shortage override."
+  },
+  {
+    "id": "E07",
+    "category": "numbers_limits_errors",
+    "question": "How many failed login attempts trigger a temporary lockout and what HTTP status code is returned?",
+    "expected_docs": ["SP-KB-03", "SP-KB-01"],
+    "expected_keywords": ["429", "15 min"],
+    "expect_answer": true,
+    "notes": "Numeric threshold and HTTP 429 lockout."
+  },
+  {
+    "id": "E08",
+    "category": "numbers_limits_errors",
+    "question": "What image formats and maximum file size are allowed for product image uploads?",
+    "expected_docs": ["SP-KB-01"],
+    "expected_keywords": ["PNG", "5 MB"],
+    "expect_answer": true,
+    "notes": "Image upload format/size limits from SP-KB-01 p.28."
+  },
+  {
+    "id": "E09",
+    "category": "table_lookup",
+    "question": "Are multi-factor authentication (MFA) and single sign-on (SSO) implemented in StockPilot?",
+    "expected_docs": ["SP-KB-01"],
+    "expected_keywords": ["MFA", "SSO", "Deferred"],
+    "expect_answer": true,
+    "notes": "Platform features table in SP-KB-01 p.28."
+  },
+  {
+    "id": "E10",
+    "category": "table_lookup",
+    "question": "Why are invitation emails not sent in production and where can emails be inspected locally?",
+    "expected_docs": ["SP-KB-03"],
+    "expected_keywords": ["SMTP", "Mailpit"],
+    "expect_answer": true,
+    "notes": "Troubleshooting table in SP-KB-03 p.11."
+  },
+  {
+    "id": "E11",
+    "category": "multi_document",
+    "question": "What is the moving weighted average cost (WAC) formula and do direct stock adjustments post valuation movements?",
+    "expected_docs": ["SP-KB-01", "SP-KB-02"],
+    "expected_keywords": ["weighted average", "valuation"],
+    "expect_answer": true,
+    "notes": "Requires combining costing formula and adjustment limitation."
+  },
+  {
+    "id": "E12",
+    "category": "multi_document",
+    "question": "How are damaged serial numbers handled during a sales return?",
+    "expected_docs": ["SP-KB-04", "SP-KB-02"],
+    "expected_keywords": ["damaged", "serial"],
+    "expect_answer": true,
+    "notes": "Spans SP-KB-04 and SP-KB-02."
+  },
+  {
+    "id": "E13",
+    "category": "permissions_restrictions",
+    "question": "What HTTP status codes are returned for cross-company access attempts and how many warehouses can warehouse_staff be assigned to?",
+    "expected_docs": ["SP-KB-03"],
+    "expected_keywords": ["403", "warehouse_staff"],
+    "expect_answer": true,
+    "notes": "Permissions, anti-enumeration, and warehouse constraint."
+  },
+  {
+    "id": "E14",
+    "category": "supported_and_unsupported",
+    "question": "Does StockPilot support FIFO costing and moving weighted average costing?",
+    "expected_docs": ["SP-KB-01", "SP-KB-02"],
+    "expected_keywords": ["FIFO", "weighted average"],
+    "expect_answer": true,
+    "notes": "Combines supported (WAC) and deferred/unsupported (FIFO)."
+  },
+  {
+    "id": "E15",
+    "category": "paraphrased",
+    "question": "What happens when a buyer sends back broken individually tracked items they previously purchased?",
+    "expected_docs": ["SP-KB-04", "SP-KB-02"],
+    "expected_keywords": ["serial", "return"],
+    "expect_answer": true,
+    "notes": "Paraphrased sales return of damaged serial-tracked goods."
+  },
+  {
+    "id": "E16",
+    "category": "out_of_scope",
+    "question": "What is the capital city of Mars?",
+    "expected_docs": [],
+    "expected_keywords": [],
+    "expect_answer": false,
+    "notes": "Completely unrelated out-of-scope question."
+  },
+  {
+    "id": "E17",
+    "category": "out_of_scope",
+    "question": "How do I configure a Kubernetes Istio service mesh for StockPilot autoscaling?",
+    "expected_docs": [],
+    "expected_keywords": [],
+    "expect_answer": false,
+    "notes": "Technical-sounding term not present in StockPilot KB."
+  },
+  {
+    "id": "E18",
+    "category": "out_of_scope",
+    "question": "How much does StockPilot's Enterprise Stripe subscription plan cost per seat?",
+    "expected_docs": [],
+    "expected_keywords": [],
+    "expect_answer": false,
+    "notes": "Unrelated commercial pricing/billing question."
+  },
+  {
+    "id": "E19",
+    "category": "multi_document",
+    "question": "How do goods receipt reversals affect purchase orders and the immutable stock ledger?",
+    "expected_docs": ["SP-KB-02", "SP-KB-04"],
+    "expected_keywords": ["reversal", "ledger"],
+    "expect_answer": true,
+    "notes": "Multi-doc reversal workflow across SP-KB-02 and SP-KB-04."
+  },
+  {
+    "id": "E20",
+    "category": "multi_document",
+    "question": "How does StockPilot ensure idempotency on goods receipts and goods issues during retries?",
+    "expected_docs": ["SP-KB-01", "SP-KB-04"],
+    "expected_keywords": ["idempotency"],
+    "expect_answer": true,
+    "notes": "Technical idempotency across API overview and procurement/sales docs."
+  },
+  {
+    "id": "E21",
+    "category": "paraphrased",
+    "question": "When stock is running short, can a manager still force-approve a customer order?",
+    "expected_docs": ["SP-KB-04"],
+    "expected_keywords": ["override", "insufficient"],
+    "expect_answer": true,
+    "notes": "Paraphrased SO insufficient-stock override question."
+  },
+  {
+    "id": "E22",
+    "category": "technical_identifier",
+    "question": "What does the document_reversals table store when a GRN or GI is reversed?",
+    "expected_docs": ["SP-KB-04", "SP-KB-02"],
+    "expected_keywords": ["REVERSED"],
+    "expect_answer": true,
+    "notes": "Exact table/status lookup for document_reversals."
+  },
+  {
+    "id": "E23",
+    "category": "paraphrased",
+    "question": "Why wouldn't a newly invited teammate get an activation message in the live deployed app?",
+    "expected_docs": ["SP-KB-03", "SP-KB-01"],
+    "expected_keywords": ["SMTP"],
+    "expect_answer": true,
+    "notes": "Paraphrased production SMTP limitation."
+  },
+  {
+    "id": "E24",
+    "category": "permissions_restrictions",
+    "question": "What are the differences between a superadmin and a company_admin regarding company_id?",
+    "expected_docs": ["SP-KB-03", "SP-KB-01"],
+    "expected_keywords": ["company_id", "superadmin"],
+    "expect_answer": true,
+    "notes": "Role scoping constraint across admin and overview docs."
+  },
+  {
+    "id": "E25",
+    "category": "out_of_scope",
+    "question": "What is StockPilot's guaranteed uptime SLA percentage and financial penalty credit policy?",
+    "expected_docs": [],
+    "expected_keywords": [],
+    "expect_answer": false,
+    "notes": "Unsupported legal/SLA commercial commitment."
+  },
+  {
+    "id": "E26",
+    "category": "out_of_scope",
+    "question": "How do I enable GraphQL federation subscriptions in StockPilot?",
+    "expected_docs": [],
+    "expected_keywords": [],
+    "expect_answer": false,
+    "notes": "Unsupported API protocol not present in StockPilot."
+  }
+]
