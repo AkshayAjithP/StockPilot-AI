@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import threading
 import uuid
 from contextlib import contextmanager
@@ -317,3 +318,45 @@ def test_rust_not_configured_or_unreachable(client, sign_in, caplog):
     assert reply.status_code == 503
     assert reply.json() == {"detail": "AI Assistant service is temporarily unavailable."}
     assert "reason=not_configured" in caplog.text and "reason=unreachable" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "partial_reply", [b"", b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{"]
+)
+@pytest.mark.parametrize("endpoint", ["ask", "documents"])
+def test_rust_accepts_but_never_finishes_replying(
+    client, sign_in, caplog, endpoint, partial_reply
+):
+    headers = sign_in()
+    received = []
+    done = threading.Event()
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def accept_then_stall():
+            peer, _ = server.accept()
+            with peer:
+                received.append(peer.recv(65536))
+                peer.sendall(partial_reply)
+                done.wait(10)
+
+        thread = threading.Thread(target=accept_then_stall, daemon=True)
+        thread.start()
+        use_settings(
+            client,
+            ai_service_url=f"http://127.0.0.1:{server.getsockname()[1]}",
+            ai_request_timeout_seconds=1,
+        )
+        if endpoint == "ask":
+            reply = ask(client, headers)
+        else:
+            reply = client.get("/api/v1/ai/documents", headers=headers)
+        done.set()
+        thread.join()
+
+    assert f"/internal/v1/{endpoint} HTTP".encode() in received[0]
+    assert reply.status_code == 504
+    assert reply.json() == {"detail": "AI Assistant request timed out. Please try again."}
+    lines = [r.getMessage() for r in caplog.records if "AI request failed" in r.getMessage()]
+    assert len(lines) == 1
+    assert "request_id=req-test-1 engine=rust status=504 reason=timeout" in lines[0]
+    assert "Priya" not in lines[0]
