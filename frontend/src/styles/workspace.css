@@ -1289,6 +1289,20 @@ select.sp-select-list { height: auto; min-height: 144px; padding: 4px; backgroun
   flex-shrink: 0;
 }
 
+.sp-ai-engine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sp-ai-engine .sp-label {
+  white-space: nowrap;
+}
+
+.sp-ai-engine .sp-select {
+  width: auto;
+}
+
 .sp-ai-alert {
   flex-shrink: 0;
 }
@@ -1634,6 +1648,16 @@ select.sp-select-list { height: auto; min-height: 144px; padding: 4px; backgroun
     height: calc(100dvh - var(--topnav-height) - 32px);
     min-height: 420px;
     gap: 10px;
+  }
+
+  .sp-ai-page .sp-page-header-actions,
+  .sp-ai-engine {
+    width: 100%;
+  }
+
+  .sp-ai-engine .sp-select {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .sp-ai-messages {

@@ -20,10 +20,19 @@ import {
   Alert,
   Button,
   PageHeader,
+  Select,
   Spinner,
   StatusBadge,
   Textarea,
 } from "../components/ui";
+import {
+  RAG_ENGINES,
+  RAG_ENGINE_LABELS,
+  loadRagEngine,
+  saveRagEngine,
+  toRagEngine,
+  type RagEngine,
+} from "../utils/ragEngine";
 
 interface ChatEntry {
   id: string;
@@ -32,6 +41,7 @@ interface ChatEntry {
   grounded?: boolean;
   insufficientEvidence?: boolean;
   citations?: AiCitation[];
+  ragEngine?: RagEngine;
 }
 
 interface ViewerTarget {
@@ -58,6 +68,7 @@ export function AIAssistantPage() {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
+  const [ragEngine, setRagEngine] = useState<RagEngine>(loadRagEngine);
   const [error, setError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<AiKnowledgeDocument[]>([]);
   const [docsLoading, setDocsLoading] = useState(true);
@@ -117,6 +128,12 @@ export function AIAssistantPage() {
     });
   }
 
+  function handleRagEngineChange(value: string) {
+    const next = toRagEngine(value);
+    setRagEngine(next);
+    saveRagEngine(next);
+  }
+
   async function submitQuestion(raw: string) {
     const trimmed = raw.trim();
     if (!trimmed || sending) return;
@@ -130,7 +147,7 @@ export function AIAssistantPage() {
     setSending(true);
 
     try {
-      const res = await askAiAssistant(trimmed);
+      const res = await askAiAssistant(trimmed, undefined, ragEngine);
       setMessages((prev) => [
         ...prev,
         {
@@ -140,6 +157,7 @@ export function AIAssistantPage() {
           grounded: res.grounded,
           insufficientEvidence: res.insufficient_evidence,
           citations: res.citations || [],
+          ragEngine: res.rag_engine,
         },
       ]);
     } catch (err) {
@@ -172,6 +190,25 @@ export function AIAssistantPage() {
       <PageHeader
         title="AI Assistant"
         subtitle="Ask grounded questions about StockPilot using the shared knowledge base with page-level citations."
+        actions={
+          <div className="sp-ai-engine">
+            <label htmlFor="sp-ai-engine-select" className="sp-label">
+              RAG engine
+            </label>
+            <Select
+              id="sp-ai-engine-select"
+              value={ragEngine}
+              onChange={(e) => handleRagEngineChange(e.target.value)}
+              disabled={sending}
+            >
+              {RAG_ENGINES.map((engine) => (
+                <option key={engine} value={engine}>
+                  {RAG_ENGINE_LABELS[engine]}
+                </option>
+              ))}
+            </Select>
+          </div>
+        }
       />
 
       {error ? (
@@ -288,6 +325,11 @@ export function AIAssistantPage() {
                   <strong>
                     {msg.role === "user" ? "You" : "StockPilot AI"}
                   </strong>
+                  {msg.ragEngine ? (
+                    <StatusBadge variant="neutral">
+                      {RAG_ENGINE_LABELS[msg.ragEngine]}
+                    </StatusBadge>
+                  ) : null}
                   {msg.role === "assistant" && msg.insufficientEvidence ? (
                     <StatusBadge variant="warning">
                       Insufficient evidence

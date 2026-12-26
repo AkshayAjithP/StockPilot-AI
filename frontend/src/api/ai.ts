@@ -1,4 +1,5 @@
-import { API_BASE_URL, apiRequest } from "./client";
+import { DEFAULT_RAG_ENGINE, RAG_ENGINE_LABELS, type RagEngine } from "../utils/ragEngine";
+import { API_BASE_URL, ApiError, apiRequest } from "./client";
 
 export interface AiCitation {
   document_title: string;
@@ -17,6 +18,7 @@ export interface AiAskResponse {
   citations: AiCitation[];
   embedding_model: string;
   chat_model: string;
+  rag_engine: RagEngine;
 }
 
 export interface AiKnowledgeDocument {
@@ -34,18 +36,29 @@ export interface AiDocumentsResponse {
   documents: AiKnowledgeDocument[];
 }
 
-export function askAiAssistant(
+export async function askAiAssistant(
   question: string,
   topK?: number,
+  ragEngine: RagEngine = DEFAULT_RAG_ENGINE,
 ): Promise<AiAskResponse> {
-  return apiRequest<AiAskResponse>("/api/v1/ai/ask", {
+  const response = await apiRequest<Partial<AiAskResponse>>("/api/v1/ai/ask", {
     method: "POST",
     includeCsrf: true,
     body: JSON.stringify({
       question,
       ...(topK !== undefined ? { top_k: topK } : {}),
+      rag_engine: ragEngine,
     }),
   });
+  // A backend from before this option ignores rag_engine, reports none, and always uses Rust.
+  const answeredBy = response.rag_engine ?? "rust";
+  if (answeredBy !== ragEngine) {
+    throw new ApiError(
+      `The server did not use ${RAG_ENGINE_LABELS[ragEngine]} for this question, so the answer is not shown.`,
+      0,
+    );
+  }
+  return { ...response, rag_engine: answeredBy } as AiAskResponse;
 }
 
 export function listAiDocuments(): Promise<AiDocumentsResponse> {
