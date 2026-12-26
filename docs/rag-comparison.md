@@ -111,7 +111,7 @@ Cases: 6. Differences: None.
 
 ## Step B: findings from the real answers
 
-Written by hand after the paid run on 2026-12-26 (26 questions, 102 calls, $0.0140). Running the free comparison into this file again would remove this section.
+Written by hand after the paid run on 2026-12-26 (26 questions, 102 calls, $0.0140). The full answers are in `docs/rag-comparison-paid.md`. Running the free comparison into this file again would remove this section.
 
 Both engines answered all 26 questions, all within 30 seconds, with the same sources in the same order. The grounded or insufficient-evidence label matched for 25 of 26.
 
@@ -135,4 +135,15 @@ E20: both engines said that the excerpts do not explain how idempotency works, a
 
 The cause is wording, not a difference between the engines. Both look for the same fixed phrases. Rust's answer contained one of them ("does not provide enough information"). Python's said "I cannot provide a detailed answer on this topic based on the available information", which matches none. The labels could just as easily be the other way round in another run.
 
-**Status:** neither is fixed. Both engines share the behaviour, so any fix should cover both.
+### 3. E21: wrong answer in both engines
+
+Question: "When stock is running short, can a manager still force-approve a customer order?"
+
+Both engines answered "Yes, a manager can force-approve a customer order". That is wrong for a Warehouse Manager: only Super Admins and Company Admins can approve sales orders, with or without a stock override.
+
+- **Knowledge base:** SP-KB-01, sections 8.2 and 10.3.
+- **Code:** `SO_ADMIN_ROLES` in `backend/app/models/roles.py`, enforced by `require_so_admin_with_csrf`.
+
+Section 10.3 was among the retrieved sources, so the model had the correct rule. Both answers mention an "authorized admin" but still say yes to "a manager", and both were labelled "Grounded".
+
+**Status:** none of these is fixed. Both engines share the behaviour, so any fix should cover both.

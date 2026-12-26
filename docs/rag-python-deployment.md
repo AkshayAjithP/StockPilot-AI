@@ -152,14 +152,14 @@ unset PY_RAG_READER_PASSWORD PY_RAG_DATABASE_URL PYTHON_OPENROUTER_API_KEY OWNER
 
 ## 4. Release the backend with Python off
 
-Make a branch with only the backend commits. The last name, `feat/python-rag`, picks the newest commit, which must be the deployment preparation:
+Make a branch with every commit except the frontend one. The second command finds them by leaving out commits that only touch `frontend/`:
 
 ```bash
 git switch -c release/python-rag-backend main
 ```
 
 ```bash
-git cherry-pick 8182be2 93dd3ee dad666b f7077c1 65ece37 feat/python-rag
+git cherry-pick $(git rev-list --reverse main..feat/python-rag -- . ':!frontend')
 ```
 
 Confirm that no frontend file is included. This must print nothing:
