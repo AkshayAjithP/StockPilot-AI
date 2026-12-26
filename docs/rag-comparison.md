@@ -108,3 +108,31 @@ Cases: 6. Differences: None.
 - Behaviour with OpenRouter's real speed, limits and errors.
 - The minimum keyword score of 0.08 at work. When this was written, every keyword match in the data scored at least 0.29, so that limit never rejects anything in either engine.
 - That production uses the same settings and knowledge data as this test, which used the default settings and the local copy.
+
+## Step B: findings from the real answers
+
+Written by hand after the paid run on 2026-12-26 (26 questions, 102 calls, $0.0140). Running the free comparison into this file again would remove this section.
+
+Both engines answered all 26 questions, all within 30 seconds, with the same sources in the same order. The grounded or insufficient-evidence label matched for 25 of 26.
+
+### 1. Inline citations that do not match the retrieved sources
+
+The same five questions are affected in **both** engines. The model writes these citations in the answer text. The source list below each answer is correct, because it is built from the retrieved chunks.
+
+| Question | Cited in the answer | Problem |
+|---|---|---|
+| E06 | SP-KB-04, pp. 5–6 | Page 5 was retrieved, page 6 was not |
+| E13 | SP-KB-05, p. 17 | There is no SP-KB-05 |
+| E14 | SP-KB-04, p. 10 | SP-KB-04 was not retrieved and has only 8 pages |
+| E15 | SP-KB-05, p. 8 | There is no SP-KB-05 |
+| E21 | SP-KB-02, p. 5 | Pages 4 and 6 were retrieved, page 5 was not |
+
+All ten answers were still labelled "Grounded", because neither engine checks inline citations.
+
+### 2. Similar answers with different grounded labels
+
+E20: both engines said that the excerpts do not explain how idempotency works, and cited the same page. Rust's answer was labelled "Insufficient evidence" and Python's "Grounded".
+
+The cause is wording, not a difference between the engines. Both look for the same fixed phrases. Rust's answer contained one of them ("does not provide enough information"). Python's said "I cannot provide a detailed answer on this topic based on the available information", which matches none. The labels could just as easily be the other way round in another run.
+
+**Status:** neither is fixed. Both engines share the behaviour, so any fix should cover both.
