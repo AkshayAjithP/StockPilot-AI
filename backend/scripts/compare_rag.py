@@ -1,4 +1,4 @@
-"""Compare the real Rust RAG service with the Python RAG, without any paid calls.
+"""Compare the real Rust RAG service with the Python RAG. Free unless `--paid` is given.
 
 Starts a disposable PostgreSQL container with a copy of the local knowledge tables, a fake
 OpenRouter, the given Rust binary and this backend. Asks both engines the same questions
@@ -12,6 +12,9 @@ The development database is only read (pg_dump). No real key or .env file is use
         --rust-binary /tmp/rust-rag/debug/stockpilot-ai-service --output docs/rag-comparison.md
 
 Exits with 1 if the engines differ or a check fails.
+
+`--paid` asks both engines the evaluation questions with real OpenRouter calls instead. It needs
+OPENROUTER_API_KEY and PYTHON_OPENROUTER_API_KEY; see `compare_rag_paid.py` for its limits.
 """
 
 import argparse
@@ -36,6 +39,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import psycopg
+
+import compare_rag_paid as paid
 
 BACKEND = Path(__file__).resolve().parents[1]
 REPO = BACKEND.parent
@@ -167,8 +172,8 @@ class Api:
 
 
 @contextmanager
-def temporary_stack(rust_binary: Path):
-    """Yield (api, fake OpenRouter, stored chunks, add_duplicates). All of it is removed afterwards."""
+def temporary_stack(rust_binary: Path, make_provider=FakeOpenRouter):
+    """Yield (api, model provider, stored chunks, add_duplicates). All of it is removed afterwards."""
     owner, reader, token, admin = (secrets.token_hex(20) for _ in range(4))
     keys = {engine: f"fake-{engine}-{secrets.token_hex(8)}" for engine in ENGINES}
     # Only these variables are passed on, and the services run outside the project, so no
@@ -198,7 +203,7 @@ def temporary_stack(rust_binary: Path):
             owner_url = f"postgresql://postgres:{owner}@{address}"
             wait_for(lambda: psycopg.connect(owner_url).close(), "PostgreSQL")
 
-            fake = FakeOpenRouter(keys)
+            provider = make_provider(keys)
             rust_port, api_port = free_port(), free_port()
             backend_env = {
                 **base_env,
@@ -212,7 +217,7 @@ def temporary_stack(rust_binary: Path):
                 "PY_RAG_ENABLED": "true",
                 "PY_RAG_DATABASE_URL": f"postgresql://{READER}:{reader}@{address}",
                 "PYTHON_OPENROUTER_API_KEY": keys["python"],
-                "OPENROUTER_BASE_URL": fake.url,
+                "OPENROUTER_BASE_URL": provider.url,
             }
             migrate = (
                 "import sys; from alembic import command; from alembic.config import Config;"
@@ -253,7 +258,7 @@ def temporary_stack(rust_binary: Path):
                     "AI_INTERNAL_TOKEN": token,
                     "AI_SERVICE_HOST": "127.0.0.1",
                     "AI_SERVICE_PORT": str(rust_port),
-                    "OPENROUTER_BASE_URL": fake.url,
+                    "OPENROUTER_BASE_URL": provider.url,
                     "OPENROUTER_API_KEY": keys["rust"],
                 },
             )
@@ -269,7 +274,7 @@ def temporary_stack(rust_binary: Path):
 
             api = Api(f"http://127.0.0.1:{api_port}")
             api.sign_in("compare@example.com", admin)
-            yield api, fake, chunks, lambda: add_near_duplicates(owner_url)
+            yield api, provider, chunks, lambda: add_near_duplicates(owner_url)
         finally:
             for process in processes:
                 process.terminate()
@@ -633,17 +638,68 @@ def write_report(result: dict) -> tuple[str, bool]:
     return "\n".join(lines), passed
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--rust-binary", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    options = parser.parse_args()
-    output = options.output.resolve()
-    with temporary_stack(options.rust_binary.resolve(strict=True)) as stack:
+def run_free(rust_binary: Path, output: Path) -> int:
+    with temporary_stack(rust_binary) as stack:
         report, passed = write_report(compare(*stack))
     output.write_text(report, encoding="utf-8")
     print(next(line for line in report.splitlines() if line.startswith("**Result")))
     return 0 if passed else 1
+
+
+def run_paid(rust_binary: Path, output: Path, questions: list[dict], max_calls: int) -> int:
+    if output.exists():
+        raise SystemExit(f"{output} already exists. Move it first, so no review is lost.")
+    real_keys = paid.take_keys()
+    print(
+        f"PAID run: {len(questions)} questions, about {len(questions) * paid.CALLS_PER_QUESTION}"
+        f" calls to OpenRouter, never more than {max_calls}. Press Ctrl+C to stop.",
+        flush=True,
+    )
+
+    def make_gateway(engine_keys: dict[str, str]) -> paid.PaidGateway:
+        return paid.PaidGateway(engine_keys, real_keys, max_calls)
+
+    with temporary_stack(rust_binary, make_gateway) as (api, gateway, *_):
+
+        def save(results: list[dict]) -> None:
+            report = paid.write_report(results, gateway)
+            for key in real_keys.values():
+                report = report.replace(key, "[key removed]")
+            output.write_text(report, encoding="utf-8")
+
+        paid.ask_all(api, gateway, questions, save)
+        stopped = gateway.stop_reason
+    print(f"Stopped early: {stopped}." if stopped else "Finished.", f"Report: {output}")
+    return 1 if stopped else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--rust-binary", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--paid", action="store_true", help="make real, paid OpenRouter calls")
+    parser.add_argument("--only", metavar="ID", nargs="+", help="with --paid: only these questions")
+    parser.add_argument("--max-calls", type=int, help="with --paid: limit, including retries")
+    options = parser.parse_args()
+    rust_binary = options.rust_binary.resolve(strict=True)
+    output = options.output.resolve()
+    if not options.paid:
+        if options.only or options.max_calls is not None:
+            parser.error("--only and --max-calls need --paid")
+        return run_free(rust_binary, output)
+
+    questions = json.loads(DATASET.read_text(encoding="utf-8"))
+    if options.only:
+        unknown = set(options.only) - {item["id"] for item in questions}
+        if unknown:
+            parser.error(f"unknown question: {', '.join(sorted(unknown))}")
+        questions = [item for item in questions if item["id"] in options.only]
+    max_calls = options.max_calls
+    if max_calls is None:
+        max_calls = len(questions) * paid.CALLS_PER_QUESTION + paid.SPARE_CALLS
+    if not 1 <= max_calls <= paid.MOST_CALLS:
+        parser.error(f"--max-calls must be from 1 to {paid.MOST_CALLS}")
+    return run_paid(rust_binary, output, questions, max_calls)
 
 
 if __name__ == "__main__":
