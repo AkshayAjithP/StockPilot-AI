@@ -5,6 +5,6 @@ Read-only. Retrieval, prompt and refusal rules deliberately mirror the Rust code
 """
 
 from app.rag.errors import RagError
-from app.rag.service import AskResult, answer_question
+from app.rag.service import AskResult, answer_question, known_secrets
 
-__all__ = ["AskResult", "RagError", "answer_question"]
+__all__ = ["AskResult", "RagError", "answer_question", "known_secrets"]

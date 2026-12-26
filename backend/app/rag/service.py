@@ -64,6 +64,10 @@ class RagService:
             max_workers=MAX_CONCURRENT_REQUESTS, thread_name_prefix="python-rag"
         )
 
+    @property
+    def secrets(self) -> list[str]:
+        return self._config.secrets
+
     def ask(self, question: str, top_k: int | None = None) -> AskResult:
         deadline = Deadline(self._budget_seconds)
         trimmed = trim(question)
@@ -155,6 +159,12 @@ def get_service() -> RagService:
         return _service
 
 
+def known_secrets() -> list[str]:
+    """Secrets in use, for redacting logs. Empty until the service has been created."""
+    service = _service
+    return service.secrets if service else []
+
+
 def reset_service() -> None:
     """Drop the shared service (used by tests)."""
     global _service
@@ -165,4 +175,9 @@ def reset_service() -> None:
 
 
 def answer_question(question: str, top_k: int | None = None) -> AskResult:
-    return get_service().ask(question, top_k)
+    try:
+        return get_service().ask(question, top_k)
+    except RagError:
+        raise
+    except Exception as exc:  # For example, the service itself could not be created.
+        raise RagFailedError("unexpected_error") from exc

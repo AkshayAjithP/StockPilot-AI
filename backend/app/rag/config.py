@@ -110,6 +110,11 @@ class RagConfig:
     chat_model: str
     retrieval: RetrievalConfig
 
+    @property
+    def secrets(self) -> list[str]:
+        """Values that must never reach a log."""
+        return [self.openrouter_api_key, make_url(self.database_url).password or ""]
+
 
 def _invalid(exc: ValidationError) -> RagUnavailableError:
     # Names only: pydantic's own message can repeat the value, which may be a secret.
