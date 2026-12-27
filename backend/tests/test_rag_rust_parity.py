@@ -31,7 +31,7 @@ def test_prompt_and_fixed_answer():
     source = rust("rag/prompt.rs")
     assert prompt.SYSTEM_GROUNDING_PROMPT == find(
         r'SYSTEM_GROUNDING_PROMPT: &str = "\\\n(.*?)";', source
-    )
+    ).replace(r'\"', '"')
     assert prompt.INSUFFICIENT_EVIDENCE_MESSAGE == find(
         r'INSUFFICIENT_EVIDENCE_MESSAGE: &str =\s*"(.*?)";', source
     )

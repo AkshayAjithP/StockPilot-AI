@@ -21,6 +21,8 @@ pub struct RetrievedChunk {
     pub lexical_score: f64,
     #[serde(default)]
     pub rrf_score: f64,
+    #[serde(default)]
+    pub document_page_count: Option<i32>,
 }
 
 /// Configurable parameters for hybrid dense + lexical retrieval with RRF fusion.
@@ -142,6 +144,7 @@ pub async fn retrieve_global_chunks_hybrid(
         f64,
         f64,
         f64,
+        i32,
     )> = sqlx::query_as(
         "WITH tsq AS ( \
             SELECT \
@@ -201,7 +204,7 @@ pub async fn retrieve_global_chunks_hybrid(
          ) \
          SELECT d.document_code, d.title, d.version, c.section_heading, \
                 c.page_start, c.page_end, c.content, c.content_sha256, \
-                f.similarity, f.lexical_score, f.rrf_score \
+                f.similarity, f.lexical_score, f.rrf_score, d.page_count \
          FROM fused f \
          JOIN ai_knowledge_chunks c ON c.id = f.id \
          JOIN ai_knowledge_documents d ON d.id = c.document_id \
@@ -239,6 +242,7 @@ pub async fn retrieve_global_chunks_hybrid(
         similarity,
         lexical_score,
         rrf_score,
+        document_page_count,
     ) in rows
     {
         if !seen_hashes.insert(content_sha256.clone()) {
@@ -260,6 +264,7 @@ pub async fn retrieve_global_chunks_hybrid(
             similarity,
             lexical_score,
             rrf_score,
+            document_page_count: Some(document_page_count),
         });
     }
 
@@ -386,10 +391,11 @@ pub async fn retrieve_global_chunks(
         String,
         String,
         f64,
+        i32,
     )> = sqlx::query_as(
         "SELECT d.document_code, d.title, d.version, c.section_heading, \
                 c.page_start, c.page_end, c.content, c.content_sha256, \
-                (1.0 - (c.embedding <=> $1))::float8 AS similarity \
+                (1.0 - (c.embedding <=> $1))::float8 AS similarity, d.page_count \
          FROM ai_knowledge_chunks c \
          JOIN ai_knowledge_documents d ON d.id = c.document_id \
          WHERE d.is_active = TRUE \
@@ -420,6 +426,7 @@ pub async fn retrieve_global_chunks(
         content,
         content_sha256,
         similarity,
+        document_page_count,
     ) in rows
     {
         if similarity < threshold {
@@ -440,6 +447,7 @@ pub async fn retrieve_global_chunks(
             similarity,
             lexical_score: 0.0,
             rrf_score: similarity,
+            document_page_count: Some(document_page_count),
         });
         if results.len() >= top_k.max(1) {
             break;

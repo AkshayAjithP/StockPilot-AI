@@ -24,6 +24,7 @@ from app.rag.prompt import (
     build_citations,
     build_messages,
     is_refusal_response,
+    validate_inline_citations,
 )
 from app.rag.retriever import retrieve_chunks
 from app.rag.text import trim
@@ -125,9 +126,11 @@ class RagService:
             deadline=deadline,
         )
         if chunks:
-            answer = self._client.chat(
+            raw_answer = self._client.chat(
                 build_messages(question, chunks), model=config.chat_model, deadline=deadline
             )
+            validated = validate_inline_citations(raw_answer, chunks)
+            answer = validated.answer
             insufficient = is_refusal_response(answer)
         else:
             answer = INSUFFICIENT_EVIDENCE_MESSAGE

@@ -7,6 +7,7 @@ use crate::{
     rag::{
         prompt::{
             Citation, INSUFFICIENT_EVIDENCE_MESSAGE, build_citations, build_rag_messages,
+            validate_inline_citations,
         },
         retriever::{RetrievalConfig, retrieve_global_chunks_hybrid},
     },
@@ -140,7 +141,9 @@ pub async fn answer_question_with_config(
 
     // 4. Generate grounded answer strictly from retrieved chunks
     let messages = build_rag_messages(trimmed, &chunks);
-    let answer = chat.complete(&messages).await?;
+    let raw_answer = chat.complete(&messages).await?;
+    let validated = validate_inline_citations(&raw_answer, &chunks);
+    let answer = validated.answer;
     let citations = build_citations(&chunks);
 
     let insufficient = is_refusal_response(&answer);

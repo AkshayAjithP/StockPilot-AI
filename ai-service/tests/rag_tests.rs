@@ -90,6 +90,7 @@ fn prompt_frames_untrusted_context_and_neutralizes_injection() {
         similarity: 0.91,
         lexical_score: 0.0,
         rrf_score: 0.91,
+        document_page_count: Some(30),
     };
 
     let msgs = build_rag_messages("Who has platform-wide access?", &[injected_chunk]);
@@ -202,6 +203,7 @@ fn document_diversity_surfaces_second_doc_and_backfills_single_doc() {
         similarity: 0.4,
         lexical_score: 0.5,
         rrf_score: rrf,
+        document_page_count: Some(30),
     };
 
     // Multi-doc: 4 chunks from SP-KB-01 followed by SP-KB-04 at #5; cap=3 promotes SP-KB-04 into top 4
@@ -514,4 +516,141 @@ async fn pgvector_retrieval_scope_dedupe_citations_and_insufficient_evidence() {
             .await
             .unwrap();
     }
+}
+
+fn make_citation_chunk(
+    code: &str,
+    version: &str,
+    page_start: i32,
+    page_end: i32,
+    page_count: Option<i32>,
+    heading: &str,
+) -> RetrievedChunk {
+    RetrievedChunk {
+        document_code: code.to_string(),
+        document_title: format!("Title {code}"),
+        version: version.to_string(),
+        section_heading: Some(heading.to_string()),
+        page_start,
+        page_end,
+        content: format!("Content for {code} {page_start}-{page_end}"),
+        content_sha256: format!("{code}-{page_start}-{page_end}"),
+        similarity: 0.8,
+        lexical_score: 0.0,
+        rrf_score: 0.8,
+        document_page_count: page_count,
+    }
+}
+
+#[test]
+fn inline_citation_validation_regressions_e06_e13_e14_e15_e21() {
+    use stockpilot_ai_service::rag::prompt::{build_citations, validate_inline_citations};
+
+    // E06: widened unretrieved page range (pp. 5–6 when only 4, 5, 7 retrieved)
+    let e06_chunks = vec![
+        make_citation_chunk("SP-KB-04", "1.0", 5, 5, Some(8), "6.2 Approval"),
+        make_citation_chunk("SP-KB-04", "1.0", 4, 4, Some(8), "4.2 Partial receipts"),
+        make_citation_chunk("SP-KB-04", "1.0", 7, 7, Some(8), "5 Insufficient Stock"),
+        make_citation_chunk("SP-KB-02", "1.0", 6, 6, Some(13), "4.2 Approval and stock reservation"),
+    ];
+    let e06 = validate_inline_citations(
+        "Approval is blocked unless overridden [SP-KB-04, v1.0, pp. 5–6]. Override metadata is stored [SP-KB-04, v1.0, pp. 5–6; SP-KB-02, v1.0, p. 6]. Recorded in audit events [SP-KB-04, v1.0, p. 5; SP-KB-02, v1.0, p. 6].",
+        &e06_chunks,
+    );
+    assert_eq!(
+        e06.removed_citations,
+        vec!["SP-KB-04, v1.0, pp. 5–6", "SP-KB-04, v1.0, pp. 5–6"]
+    );
+    assert_eq!(
+        e06.answer,
+        "Approval is blocked unless overridden. Override metadata is stored [SP-KB-02, v1.0, p. 6]. Recorded in audit events [SP-KB-04, v1.0, p. 5; SP-KB-02, v1.0, p. 6]."
+    );
+
+    // E13: nonexistent SP-KB-05 removed from multi-citation
+    let e13_chunks = vec![make_citation_chunk("SP-KB-03", "1.0", 3, 4, Some(11), "2.2 Assignments")];
+    let e13 = validate_inline_citations(
+        "Cross-company access returns 403 or 404 [SP-KB-03, v1.0, pp. 3–4]. Staff get one warehouse [SP-KB-03, v1.0, p. 3; SP-KB-05, v1.0, p. 17].",
+        &e13_chunks,
+    );
+    assert_eq!(e13.removed_citations, vec!["SP-KB-05, v1.0, p. 17"]);
+    assert_eq!(
+        e13.answer,
+        "Cross-company access returns 403 or 404 [SP-KB-03, v1.0, pp. 3–4]. Staff get one warehouse [SP-KB-03, v1.0, p. 3]."
+    );
+
+    // E14: unretrieved doc and page past doc length removed
+    let e14_chunks = vec![make_citation_chunk("SP-KB-02", "1.0", 9, 10, Some(13), "9.1 WAC")];
+    let e14 = validate_inline_citations(
+        "FIFO is deferred [SP-KB-02, v1.0, p. 9; SP-KB-04, v1.0, p. 10].",
+        &e14_chunks,
+    );
+    assert_eq!(e14.removed_citations, vec!["SP-KB-04, v1.0, p. 10"]);
+    assert_eq!(e14.answer, "FIFO is deferred [SP-KB-02, v1.0, p. 9].");
+
+    // E15: solo nonexistent SP-KB-05 removed preserving answer text
+    let e15_chunks = vec![make_citation_chunk("SP-KB-02", "1.0", 8, 9, Some(13), "8.2 Sales returns")];
+    let e15 = validate_inline_citations(
+        "Damaged serials can be marked as DAMAGED rather than AVAILABLE [SP-KB-05, v1.0, p. 8].\n\nFurther details are not documented.",
+        &e15_chunks,
+    );
+    assert_eq!(e15.removed_citations, vec!["SP-KB-05, v1.0, p. 8"]);
+    assert_eq!(
+        e15.answer,
+        "Damaged serials can be marked as DAMAGED rather than AVAILABLE.\n\nFurther details are not documented."
+    );
+
+    // E21: unretrieved single page removed and prompt forbids conflating "manager" with admin
+    let e21_chunks = vec![
+        make_citation_chunk("SP-KB-01", "1.0", 20, 21, Some(30), "10.3 Sales approval"),
+        make_citation_chunk("SP-KB-02", "1.0", 4, 4, Some(13), "2.3 PO approval"),
+        make_citation_chunk("SP-KB-02", "1.0", 6, 6, Some(13), "4.2 Approval and stock reservation"),
+        make_citation_chunk("SP-KB-04", "1.0", 5, 5, Some(8), "6.2 Approval"),
+    ];
+    let e21 = validate_inline_citations(
+        "Only Super Admin and Company Admin can approve sales orders [SP-KB-01, v1.0, pp. 20–21]. Override rules apply [SP-KB-02, v1.0, p. 5].",
+        &e21_chunks,
+    );
+    assert_eq!(e21.removed_citations, vec!["SP-KB-02, v1.0, p. 5"]);
+    assert_eq!(
+        e21.answer,
+        "Only Super Admin and Company Admin can approve sales orders [SP-KB-01, v1.0, pp. 20–21]. Override rules apply."
+    );
+    assert!(SYSTEM_GROUNDING_PROMPT.contains("generic term such as \"manager\""));
+    assert!(SYSTEM_GROUNDING_PROMPT.contains("ONLY cite document codes, versions, and page numbers"));
+
+    // Version mismatch, page overflow, reversed range, malformed code, valid comma list
+    let edge_chunks = vec![make_citation_chunk("SP-KB-04", "1.0", 1, 8, Some(8), "All")];
+    let edge = validate_inline_citations(
+        "Wrong version [SP-KB-04, v2.0, p. 4]. Past page count [SP-KB-04, v1.0, p. 9]. Reversed [SP-KB-04, v1.0, pp. 6–4]. Missing page [SP-KB-05]. Valid comma list [SP-KB-04, v1.0, pp. 1, 5, 8].",
+        &edge_chunks,
+    );
+    assert_eq!(
+        edge.removed_citations,
+        vec![
+            "SP-KB-04, v2.0, p. 4",
+            "SP-KB-04, v1.0, p. 9",
+            "SP-KB-04, v1.0, pp. 6–4",
+            "SP-KB-05",
+        ]
+    );
+    assert_eq!(
+        edge.answer,
+        "Wrong version. Past page count. Reversed. Missing page. Valid comma list [SP-KB-04, v1.0, pp. 1, 5, 8]."
+    );
+
+    // Non-citation brackets and markdown links remain untouched
+    let prose = "Status is [DRAFT] or [POSTED]. See [SP-KB-01 docs](/api/v1/ai/documents/SP-KB-01) for details [SP-KB-01, v1.0, p. 4].";
+    let kept = validate_inline_citations(prose, &[make_citation_chunk("SP-KB-01", "1.0", 4, 4, Some(30), "Roles")]);
+    assert!(kept.removed_citations.is_empty());
+    assert_eq!(kept.answer, prose);
+
+    // build_citations filters corrupt chunk metadata
+    let citations = build_citations(&[
+        make_citation_chunk("SP-KB-01", "1.0", 4, 5, Some(30), "3.3 Roles"),
+        make_citation_chunk("SP-KB-04", "1.0", 7, 10, Some(8), "Bad overflow"),
+        make_citation_chunk("SP-KB-02", "1.0", 0, 2, Some(13), "Bad zero"),
+        make_citation_chunk("SP-KB-03", "1.0", 5, 3, Some(11), "Bad inverted"),
+    ]);
+    assert_eq!(citations.len(), 1);
+    assert_eq!(citations[0].document_code, "SP-KB-01");
 }

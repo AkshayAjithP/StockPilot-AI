@@ -85,7 +85,7 @@ fused AS (
 )
 SELECT d.document_code, d.title, d.version, c.section_heading,
        c.page_start, c.page_end, c.content, c.content_sha256,
-       f.similarity, f.lexical_score, f.rrf_score
+       f.similarity, f.lexical_score, f.rrf_score, d.page_count
 FROM fused f
 JOIN ai_knowledge_chunks c ON c.id = f.id
 JOIN ai_knowledge_documents d ON d.id = c.document_id
@@ -109,6 +109,7 @@ class RetrievedChunk:
     similarity: float
     lexical_score: float = 0.0
     rrf_score: float = 0.0
+    document_page_count: int | None = None
 
 
 def extract_lexical_terms(question: str) -> list[str]:
