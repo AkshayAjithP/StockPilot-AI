@@ -15,6 +15,7 @@ import {
   type AiKnowledgeDocument,
 } from "../api/ai";
 import { ApiError } from "../api/client";
+import { AiMarkdown } from "../components/ai/AiMarkdown";
 import { PdfViewerDialog } from "../components/ai/PdfViewerDialog";
 import {
   Alert,
@@ -42,6 +43,7 @@ interface ChatEntry {
   insufficientEvidence?: boolean;
   citations?: AiCitation[];
   ragEngine?: RagEngine;
+  responseTimeMs?: number;
 }
 
 interface ViewerTarget {
@@ -62,6 +64,10 @@ function formatPageLabel(c: AiCitation): string {
   return c.page_start === c.page_end
     ? `p. ${c.page_start}`
     : `pp. ${c.page_start}–${c.page_end}`;
+}
+
+function formatResponseTime(durationMs: number): string {
+  return `${(Math.max(0, durationMs) / 1000).toFixed(2)} sec`;
 }
 
 export function AIAssistantPage() {
@@ -146,8 +152,10 @@ export function AIAssistantPage() {
     ]);
     setSending(true);
 
+    const startedAt = performance.now();
     try {
       const res = await askAiAssistant(trimmed, undefined, ragEngine);
+      const responseTimeMs = Math.max(0, performance.now() - startedAt);
       setMessages((prev) => [
         ...prev,
         {
@@ -158,6 +166,7 @@ export function AIAssistantPage() {
           insufficientEvidence: res.insufficient_evidence,
           citations: res.citations || [],
           ragEngine: res.rag_engine,
+          responseTimeMs,
         },
       ]);
     } catch (err) {
@@ -338,8 +347,20 @@ export function AIAssistantPage() {
                   {msg.role === "assistant" && msg.grounded ? (
                     <StatusBadge variant="success">Grounded</StatusBadge>
                   ) : null}
+                  {msg.role === "assistant" &&
+                  msg.responseTimeMs !== undefined ? (
+                    <span className="sp-ai-response-time">
+                      {formatResponseTime(msg.responseTimeMs)}
+                    </span>
+                  ) : null}
                 </div>
-                <div className="sp-ai-message-body">{msg.content}</div>
+                {msg.role === "assistant" ? (
+                  <div className="sp-ai-message-body sp-ai-md">
+                    <AiMarkdown content={msg.content} />
+                  </div>
+                ) : (
+                  <div className="sp-ai-message-body">{msg.content}</div>
+                )}
 
                 {msg.role === "assistant" &&
                 msg.citations &&

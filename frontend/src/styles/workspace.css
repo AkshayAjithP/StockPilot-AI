@@ -1547,11 +1547,183 @@ select.sp-select-list { height: auto; min-height: 144px; padding: 4px; backgroun
   color: var(--color-text-muted);
 }
 
+.sp-ai-response-time {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
 .sp-ai-message-body {
   white-space: pre-wrap;
   font-size: var(--text-base);
   line-height: 1.55;
   color: var(--color-text);
+}
+
+.sp-ai-md {
+  white-space: normal;
+  min-width: 0;
+}
+
+.sp-ai-md > :first-child {
+  margin-top: 0;
+}
+
+.sp-ai-md > :last-child {
+  margin-bottom: 0;
+}
+
+.sp-ai-md p,
+.sp-ai-md ul,
+.sp-ai-md ol,
+.sp-ai-md blockquote,
+.sp-ai-md-pre,
+.sp-ai-md-table-wrap {
+  margin: 0 0 var(--space-2);
+}
+
+.sp-ai-md h1,
+.sp-ai-md h2,
+.sp-ai-md h3,
+.sp-ai-md h4,
+.sp-ai-md h5,
+.sp-ai-md h6 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-weight: var(--font-semibold);
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.sp-ai-md h1 {
+  font-size: var(--text-md);
+}
+
+.sp-ai-md h2 {
+  font-size: 0.9375rem;
+}
+
+.sp-ai-md h3,
+.sp-ai-md h4,
+.sp-ai-md h5,
+.sp-ai-md h6 {
+  font-size: var(--text-base);
+}
+
+.sp-ai-md ul,
+.sp-ai-md ol {
+  padding-left: 1.4rem;
+}
+
+.sp-ai-md ul ul,
+.sp-ai-md ul ol,
+.sp-ai-md ol ul,
+.sp-ai-md ol ol {
+  margin-top: var(--space-1);
+  margin-bottom: 0;
+}
+
+.sp-ai-md li {
+  margin-bottom: var(--space-1);
+}
+
+.sp-ai-md li:last-child {
+  margin-bottom: 0;
+}
+
+.sp-ai-md strong {
+  font-weight: var(--font-semibold);
+}
+
+.sp-ai-md a {
+  color: var(--color-primary-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.sp-ai-md a:hover {
+  color: var(--color-primary-hover);
+}
+
+.sp-ai-md :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.35em;
+  overflow-wrap: anywhere;
+}
+
+.sp-ai-md-pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.sp-ai-md-pre code {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.sp-ai-md blockquote {
+  margin-left: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.sp-ai-md-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.sp-ai-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.sp-ai-md th,
+.sp-ai-md td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sp-ai-md thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-table-head);
+  font-weight: var(--font-semibold);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.sp-ai-md tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sp-ai-md hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-3) 0;
 }
 
 .sp-ai-citations {

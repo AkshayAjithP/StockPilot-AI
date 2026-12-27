@@ -1,11 +1,12 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { DashboardLayout } from "./components/layout/DashboardLayout";
+import { Spinner } from "./components/ui/Spinner";
 import { NAV_ITEMS } from "./config/navigation";
 import { AuthProvider } from "./context/AuthContext";
 import { AcceptInvitationPage } from "./pages/AcceptInvitationPage";
 import { AccountSettingsPage } from "./pages/AccountSettingsPage";
-import { AIAssistantPage } from "./pages/AIAssistantPage";
 import { AuditLogsPage } from "./pages/AuditLogsPage";
 import { CategoryManagementPage } from "./pages/CategoryManagementPage";
 import { CompanyManagementPage } from "./pages/CompanyManagementPage";
@@ -31,6 +32,10 @@ import { SupplierManagementPage } from "./pages/SupplierManagementPage";
 import { UserManagementPage } from "./pages/UserManagementPage";
 import { ValuationPage } from "./pages/ValuationPage";
 import { WarehouseManagementPage } from "./pages/WarehouseManagementPage";
+
+const AIAssistantPage = lazy(() =>
+  import("./pages/AIAssistantPage").then((m) => ({ default: m.AIAssistantPage })),
+);
 
 export function AppRoutes() {
   const placeholderItems = NAV_ITEMS.filter(
@@ -91,7 +96,21 @@ export function AppRoutes() {
           <Route path="tracking" element={<TrackingPage />} />
           <Route path="locations" element={<LocationsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
-          <Route path="ai-assistant" element={<AIAssistantPage />} />
+          <Route
+            path="ai-assistant"
+            element={
+              <Suspense
+                fallback={
+                  <div className="sp-ai-thinking" role="status" aria-live="polite">
+                    <Spinner size={18} />
+                    <span>Loading AI Assistant…</span>
+                  </div>
+                }
+              >
+                <AIAssistantPage />
+              </Suspense>
+            }
+          />
           <Route path="settings" element={<SettingsPage />} />
           {placeholderItems.map((item) => (
             <Route
